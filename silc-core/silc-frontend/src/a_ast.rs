@@ -183,6 +183,9 @@ fn entero_u64(s: &Sexp) -> Result<u64, ErrorFrontend> {
 
 fn declaracion(s: &Sexp) -> Result<Decl, ErrorFrontend> {
     let f = Forma::abrir(s)?;
+    if matches!(f.nombre, "struct" | "model" | "memory") {
+        f.aridad(2, usize::MAX)?;
+    }
     match f.nombre {
         "task" => Ok(Decl::Tarea(tarea(&f)?)),
         "struct" => Ok(Decl::Estructura(EstructuraDecl {
