@@ -1710,4 +1710,31 @@ mod tests {
         let inc = c.find("#include").expect("sin include");
         assert!(pos < inc, "feature macro después de un include:\n{c}");
     }
+
+    #[test]
+    fn programa_sin_servicio_define_sil_servicio_init_y_fini() {
+        let prog = ProgramaIR {
+            servicio_nombre: None,
+            red: None,
+            manejadores: Vec::new(),
+            tareas: vec![
+                ir_de("(task trabajo (params) (returns i64) (body (return 0)))"),
+                ir_de("(task principal (params) (returns i64) (body (spawn trabajo) (return 1)))"),
+            ],
+            restricciones: Vec::new(),
+            tipos_definidos: Vec::new(),
+        };
+        let c = emitir_programa(&prog).expect("emitir_programa OK");
+        // main llama estas funciones siempre; sin servicio de red deben existir (no-op).
+        assert!(c.contains("sil_servicio_init();"), "llamada a init:\n{c}");
+        assert!(c.contains("sil_servicio_fini();"), "llamada a fini:\n{c}");
+        assert!(
+            c.contains("static void sil_servicio_init(void)"),
+            "init sin definición:\n{c}"
+        );
+        assert!(
+            c.contains("static void sil_servicio_fini(void)"),
+            "fini sin definición:\n{c}"
+        );
+    }
 }
