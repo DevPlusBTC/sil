@@ -193,10 +193,10 @@ mod llvm_impl {
         Ok(())
     }
 
-    pub(super) struct CodegenLLVM<'ctx> {
+    pub(super) struct CodegenLLVM<'ctx, 'b> {
         context: &'ctx Context,
-        module: &'ctx Module<'ctx>,
-        builder: &'ctx Builder<'ctx>,
+        module: &'b Module<'ctx>,
+        builder: &'b Builder<'ctx>,
         function: FunctionValue<'ctx>,
         tarea: &'ctx TareaIR,
         vars_llvm: HashMap<ValueId, BasicValueEnum<'ctx>>,
@@ -206,11 +206,11 @@ mod llvm_impl {
         process_order: Vec<BlockId>,
     }
 
-    impl<'ctx> CodegenLLVM<'ctx> {
+    impl<'ctx, 'b> CodegenLLVM<'ctx, 'b> {
         pub(super) fn new(
             context: &'ctx Context,
-            module: &'ctx Module<'ctx>,
-            builder: &'ctx Builder<'ctx>,
+            module: &'b Module<'ctx>,
+            builder: &'b Builder<'ctx>,
             function: FunctionValue<'ctx>,
             tarea: &'ctx TareaIR,
         ) -> Result<Self, ErrorLLVM> {
@@ -245,7 +245,7 @@ mod llvm_impl {
             }
 
             let mut phi_candidates: HashSet<ValueId> = HashSet::new();
-            for (bid, preds) in &predecessors {
+            for (_bid, preds) in &predecessors {
                 if preds.len() > 1 {
                     let mut assigned_in_pred: HashMap<ValueId, usize> = HashMap::new();
                     for pred in preds {
@@ -283,7 +283,7 @@ mod llvm_impl {
 
         fn compute_process_order(
             tarea: &TareaIR,
-            predecessors: &HashMap<BlockId, Vec<BlockId>>,
+            _predecessors: &HashMap<BlockId, Vec<BlockId>>,
         ) -> Vec<BlockId> {
             let mut visited = HashSet::new();
             let mut order = Vec::new();
@@ -331,7 +331,8 @@ mod llvm_impl {
 
             self.insert_phi_nodes()?;
 
-            for &bid in &self.process_order {
+            let process_order = self.process_order.clone();
+            for bid in process_order {
                 if let Some(block) = self.blocks_llvm.get(&bid) {
                     self.builder.position_at_end(*block);
                     if let Some(bloque) = self.tarea.bloques.get(bid) {
@@ -361,7 +362,7 @@ mod llvm_impl {
                                 }
                             }
                         }
-                        for (&var, &val) in &self.vars_llvm {
+                        for (&var, _val) in &self.vars_llvm {
                             if self.variable_used_after(var, bid) {
                                 let mut distinct = HashSet::new();
                                 for pred in preds {
@@ -577,14 +578,12 @@ mod llvm_impl {
                         Some(r) => self
                             .builder
                             .build_global_string_ptr(r, "cap_recurso")?
-                            .as_pointer_value()
-                            .into(),
+                            .as_pointer_value(),
                         None => self
                             .context
                             .i8_type()
                             .ptr_type(AddressSpace::default())
-                            .const_null()
-                            .into(),
+                            .const_null(),
                     };
                     let call = self.builder.build_call(
                         fn_val,
