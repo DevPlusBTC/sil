@@ -799,7 +799,8 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         out.push_str("static SilSched_ sil_sched_main_;\n");
     }
 
-    // Si hay configuración de red, emitir bootstrap de servicio real
+    // main siempre llama sil_servicio_init/fini; si no hay servicio de red,
+    // se emiten no-ops para que no queden referencias sin definir.
     if let Some(red) = &programa.red {
         out.push_str("/* --- Bootstrap de Servicio (TCP) --- */\n");
         out.push_str(&format!(
@@ -814,6 +815,9 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         out.push_str("static void sil_servicio_fini(void) {\n");
         out.push_str("    if (sil_servicio_) { sil_servicio_detener(sil_servicio_); sil_servicio_ = NULL; }\n");
         out.push_str("}\n");
+    } else {
+        out.push_str("static void sil_servicio_init(void) {}\n");
+        out.push_str("static void sil_servicio_fini(void) {}\n");
     }
 
     // Valida los `generar X`: la tarea debe existir y no tener parámetros.
