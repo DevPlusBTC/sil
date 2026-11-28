@@ -52,6 +52,15 @@ jobs:
         env:
           Z3_SYS_Z3_VERSION: "4.13.0"
 
+      - name: Validar ejemplos Z3 (CLI)
+        shell: bash
+        working-directory: silc-core
+        run: |
+          set -euo pipefail
+          for f in ../examples/sexp/verificacion_z3.sexp ../examples/sexp/verificacion_z3_compleja.sexp; do
+            SIL_USE_Z3=1 ./target/debug/silc build "$f" --target c99 -o /dev/null
+          done
+
       - name: Tests with SMT feature (Z3)
         run: cargo test --workspace --locked --features smt
         working-directory: silc-core

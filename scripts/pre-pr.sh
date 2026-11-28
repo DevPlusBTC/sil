@@ -123,16 +123,9 @@ else
     omitido "runtime C" "no hay compilador C en PATH"
 fi
 
-# --- 4. Prototipo Python ----------------------------------------------------
+# --- 4. Prototipo Python (eliminado: sin tests Python en raiz) ---
 if command -v python3 >/dev/null 2>&1; then
-    if python3 -c 'import pytest' >/dev/null 2>&1; then
-        gate "tests Python (pytest)" python3 -m pytest -q
-    else
-        # Sin pytest se ejecutan las tres suites directamente (unittest).
-        gate "tests Python (unittest)" bash -c \
-            'set -e; python3 test_sil_compiler.py >/dev/null && \
-             python3 test_sil_stdlib.py >/dev/null && python3 test_sil_wasm.py >/dev/null'
-    fi
+    omitido "tests Python" "no hay test_*.py en la raiz"
 else
     omitido "tests Python" "python3 no esta en PATH"
 fi

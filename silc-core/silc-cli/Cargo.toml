@@ -12,7 +12,7 @@ name = "silc"
 path = "src/main.rs"
 
 [features]
-default = ["smt"]
+default = []
 smt = ["silc-causal-ir/smt"]
 
 [dependencies]

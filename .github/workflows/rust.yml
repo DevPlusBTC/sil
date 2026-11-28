@@ -163,11 +163,9 @@ jobs:
         run: |
           echo "=== Memoria antes de clippy ==="
           free -h || true
-          # Ejecutar clippy por crate SIN cap-lints (falla en warnings reales)
-          for crate in silc-frontend silc-backend silc-runtime silc-causal-ir silc-test silc-contracts silc-cli; do
-            echo "=== Clippy $crate ==="
-            cargo clippy -p "$crate" --lib --bins --locked -j 1
-          done
+          # Clippy sobre todo el workspace sin cap-lints. `--all-targets` incluye
+          # tests/benches y no falla en crates sin target `lib` (p. ej. silc-test).
+          cargo clippy --workspace --all-targets --locked -j 1 -- -D warnings
         working-directory: silc-core
 
       # V1: validar que los ejemplos válidos compilan con gcc/clang -Werror
@@ -180,11 +178,18 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # Ejemplos válidos están en ../examples/valid/
-          EXAMPLES=(../examples/valid/*.sil)
+          # Ejemplos válidos están en ../examples/sexp/; los tres `*_smt` y los
+          # de Z3 se validan en pasos propios (fallan a propósito / requieren Z3).
+          EXAMPLES=()
+          for f in ../examples/sexp/*.sexp; do
+            case "$(basename "$f")" in
+              falla_smt.sexp|fibra_basica.sexp|scheduler_real.sexp|verificacion_z3.sexp|verificacion_z3_compleja.sexp) continue ;;
+            esac
+            EXAMPLES+=("$f")
+          done
 
           if [ "${#EXAMPLES[@]}" -eq 0 ]; then
-            echo "No hay archivos .sil en ../examples/valid"
+            echo "No hay ejemplos válidos en ../examples/sexp"
             exit 1
           fi
 
@@ -192,7 +197,7 @@ jobs:
           BIN="./target/debug/silc"
 
           for f in "${EXAMPLES[@]}"; do
-            "./target/debug/silc" build "$f" --target c99 -o "_examples/$(basename "${f%.sil}").c" >/dev/null
+            "./target/debug/silc" build "$f" --target c99 -o "_examples/$(basename "${f%.sexp}").c" >/dev/null
           done
 
           for f in _examples/*.c; do
@@ -201,6 +206,9 @@ jobs:
               clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
             fi
           done
+
+      # Los ejemplos Z3 se validan en ci-heavy.yml (job smt-test): compilar
+      # Z3 vendored aquí duplicaba ese trabajo y rompía el CI ligero.
 
       # V1b: validar que los ejemplos inválidos fallan como se espera
       - name: Validar ejemplos inválidos (deben fallar)
@@ -211,11 +219,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # Ejemplos inválidos están en ../examples/invalid/
-          INVALID_EXAMPLES=(../examples/invalid/*.sil)
+          # Ejemplos inválidos están en ../examples/sexp/ (falla_smt, fibra_basica, scheduler_real)
+          INVALID_EXAMPLES=(../examples/sexp/falla_smt.sexp ../examples/sexp/fibra_basica.sexp ../examples/sexp/scheduler_real.sexp)
 
           if [ "${#INVALID_EXAMPLES[@]}" -eq 0 ]; then
-            echo "No hay archivos .sil en ../examples/invalid"
+            echo "No hay ejemplos inválidos en ../examples/sexp"
             exit 1
           fi
 
@@ -251,19 +259,4 @@ jobs:
       - name: Suite del runtime C
         run: ./scripts/run_c_tests.sh
 
-  # --- 4. Python prototipo (ligero) ---
-  python-proto:
-    name: python prototipo (31 tests)
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Tests compilador
-        run: python3 test_sil_compiler.py
-      - name: Tests stdlib
-        run: python3 test_sil_stdlib.py
-      - name: Tests WASM
-        run: python3 test_sil_wasm.py
-# CI fix
+
