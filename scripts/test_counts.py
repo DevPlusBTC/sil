@@ -2,7 +2,7 @@
 """Sincroniza los conteos de tests de la documentación con la realidad.
 
 Fuente de verdad: `cargo test -p <crate> -- --list` por cada crate del
-workspace, más los `def test_` de los tres scripts Python de la raíz.
+workspace. (Los tests Python de prototipo de la raíz fueron eliminados.)
 
 Uso:
     python3 scripts/test_counts.py           # reescribe los documentos
@@ -25,11 +25,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 WORKSPACE = RAIZ / "silc-core"
-PY_TESTS = [
-    RAIZ / "test_sil_compiler.py",
-    RAIZ / "test_sil_stdlib.py",
-    RAIZ / "test_sil_wasm.py",
-]
+PY_TESTS = []
 C_TESTS = sorted((RAIZ / "silc-core" / "sil-rt" / "tests").glob("test_*.c"))
 
 MARCA_INICIO = "<!-- generado-por: scripts/test_counts.py -->"
