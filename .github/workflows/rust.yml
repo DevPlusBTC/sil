@@ -207,17 +207,8 @@ jobs:
             fi
           done
 
-      # V1a: los ejemplos de Z3 necesitan el backend Z3, no el de intervalos.
-      - name: Validar ejemplos Z3 (feature smt)
-        if: runner.os == 'Linux'
-        shell: bash
-        working-directory: silc-core
-        run: |
-          set -euo pipefail
-          cargo build -p silc-cli --features smt --locked -j 1
-          for f in ../examples/sexp/verificacion_z3.sexp ../examples/sexp/verificacion_z3_compleja.sexp; do
-            SIL_USE_Z3=1 ./target/debug/silc build "$f" --target c99 -o /dev/null
-          done
+      # Los ejemplos Z3 se validan en ci-heavy.yml (job smt-test): compilar
+      # Z3 vendored aquí duplicaba ese trabajo y rompía el CI ligero.
 
       # V1b: validar que los ejemplos inválidos fallan como se espera
       - name: Validar ejemplos inválidos (deben fallar)
