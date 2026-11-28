@@ -178,12 +178,12 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # Ejemplos válidos están en ../examples/sexp/; los tres `*_smt` fallan
-          # a propósito y se validan en el paso V1b.
+          # Ejemplos válidos están en ../examples/sexp/; los tres `*_smt` y los
+          # de Z3 se validan en pasos propios (fallan a propósito / requieren Z3).
           EXAMPLES=()
           for f in ../examples/sexp/*.sexp; do
             case "$(basename "$f")" in
-              falla_smt.sexp|fibra_basica.sexp|scheduler_real.sexp) continue ;;
+              falla_smt.sexp|fibra_basica.sexp|scheduler_real.sexp|verificacion_z3.sexp|verificacion_z3_compleja.sexp) continue ;;
             esac
             EXAMPLES+=("$f")
           done
@@ -201,19 +201,14 @@ jobs:
           done
 
           for f in _examples/*.c; do
-            if ! gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f" 2> "$f.gcc.log"; then
-              { echo "### gcc: $f"; cat "$f.gcc.log"; } >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
+            gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
             if command -v clang >/dev/null 2>&1; then
-              if ! clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f" 2> "$f.clang.log"; then
-                { echo "### clang: $f"; cat "$f.clang.log"; } >> "$GITHUB_STEP_SUMMARY"
-                exit 1
-              fi
+              clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
             fi
           done
 
-      # El backend Z3 se ejerce además en ci-heavy.yml (job smt-test).
+      # Los ejemplos Z3 se validan en ci-heavy.yml (job smt-test): compilar
+      # Z3 vendored aquí duplicaba ese trabajo y rompía el CI ligero.
 
       # V1b: validar que los ejemplos inválidos fallan como se espera
       - name: Validar ejemplos inválidos (deben fallar)
