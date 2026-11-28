@@ -178,12 +178,12 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # Ejemplos válidos están en ../examples/sexp/; los tres `*_smt` y los
-          # de Z3 se validan en pasos propios (fallan a propósito / requieren Z3).
+          # Ejemplos válidos están en ../examples/sexp/; los tres `*_smt` fallan
+          # a propósito y se validan en el paso V1b.
           EXAMPLES=()
           for f in ../examples/sexp/*.sexp; do
             case "$(basename "$f")" in
-              falla_smt.sexp|fibra_basica.sexp|scheduler_real.sexp|verificacion_z3.sexp|verificacion_z3_compleja.sexp) continue ;;
+              falla_smt.sexp|fibra_basica.sexp|scheduler_real.sexp) continue ;;
             esac
             EXAMPLES+=("$f")
           done
@@ -207,8 +207,7 @@ jobs:
             fi
           done
 
-      # Los ejemplos Z3 se validan en ci-heavy.yml (job smt-test): compilar
-      # Z3 vendored aquí duplicaba ese trabajo y rompía el CI ligero.
+      # El backend Z3 se ejerce además en ci-heavy.yml (job smt-test).
 
       # V1b: validar que los ejemplos inválidos fallan como se espera
       - name: Validar ejemplos inválidos (deben fallar)
