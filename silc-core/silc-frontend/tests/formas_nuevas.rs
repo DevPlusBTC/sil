@@ -82,6 +82,13 @@ fn formas_nuevas() {
 }
 
 #[test]
+fn declaraciones_sin_nombre_devuelven_error() {
+    for src in ["(struct)", "(model)", "(memory)"] {
+        assert!(parsear(src).is_err(), "{src} debería fallar sin panic");
+    }
+}
+
+#[test]
 fn formas_mal_uso_fallan_en_parse() {
     // `request` con permiso inválido.
     assert!(parsear(
