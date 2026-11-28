@@ -22,7 +22,7 @@ cargo run -p silc-cli -- build examples/sexp/sumar.sexp --target c99 -o out.c
 
 Single test: `cargo test -p silc-frontend -- test_name`
 
-Python prototype tests (root): `python3 test_sil_compiler.py`, `test_sil_stdlib.py`, `test_sil_wasm.py`
+Python prototype tests eliminados (ver `scripts/test_counts.py`).
 
 **Test-count sync** — CI `--check` fails on drift:
 ```bash
