@@ -49,8 +49,6 @@ jobs:
       - name: Build with SMT feature
         run: cargo build --workspace --locked --features smt
         working-directory: silc-core
-        env:
-          Z3_SYS_Z3_VERSION: "4.13.0"
 
       - name: Validar ejemplos Z3 (CLI)
         shell: bash
@@ -64,14 +62,10 @@ jobs:
       - name: Tests with SMT feature (Z3)
         run: cargo test --workspace --locked --features smt
         working-directory: silc-core
-        env:
-          Z3_SYS_Z3_VERSION: "4.13.0"
 
       - name: Clippy with SMT feature
         run: cargo clippy --workspace --all-targets --locked --features smt -- -D warnings
         working-directory: silc-core
-        env:
-          Z3_SYS_Z3_VERSION: "4.13.0"
 
   # --- 2. Fuzzing (Linux only - ASan required) ---
   fuzz:
@@ -151,8 +145,10 @@ jobs:
 
       - name: Install LLVM 17
         run: |
-          sudo apt-get update
-          sudo apt-get install -y llvm-17 llvm-17-dev clang-17 lld-17 libpolly-17-dev
+          # ubuntu-22.04 no publica LLVM 17 en sus repos; usar apt.llvm.org.
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 17
           echo "/usr/lib/llvm-17/lib" | sudo tee /etc/ld.so.conf.d/llvm-17.conf
           sudo ldconfig
 
@@ -201,10 +197,13 @@ jobs:
       - name: Increase swap (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          # El runner ya tiene /swapfile activo; crear uno nuevo sólo si hace falta.
+          if [ "$(free -m | awk '/^Swap:/ {print $2}')" -lt 8192 ]; then
+            sudo fallocate -l 8G /mnt/sil-swapfile
+            sudo chmod 600 /mnt/sil-swapfile
+            sudo mkswap /mnt/sil-swapfile
+            sudo swapon /mnt/sil-swapfile
+          fi
           free -h
 
       - name: Install system dependencies (Linux)
