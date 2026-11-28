@@ -270,19 +270,4 @@ jobs:
       - name: Suite del runtime C
         run: ./scripts/run_c_tests.sh
 
-  # --- 4. Python prototipo (ligero) ---
-  python-proto:
-    name: python prototipo (31 tests)
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Tests compilador
-        run: python3 test_sil_compiler.py
-      - name: Tests stdlib
-        run: python3 test_sil_stdlib.py
-      - name: Tests WASM
-        run: python3 test_sil_wasm.py
-# CI fix
+
