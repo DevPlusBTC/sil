@@ -21,6 +21,10 @@ jobs:
     name: smt tests (Z3 backend)
     runs-on: ubuntu-22.04
     timeout-minutes: 40
+    env:
+      # El Z3 vendored 4.16 requiere GCC 13 (`std::format`); usar binario 4.13 precompilado.
+      Z3_SYS_Z3_VERSION: "4.13.0"
+      READ_ONLY_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
 
