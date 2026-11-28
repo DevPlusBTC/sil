@@ -201,9 +201,15 @@ jobs:
           done
 
           for f in _examples/*.c; do
-            gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
+            if ! gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f" 2> "$f.gcc.log"; then
+              { echo "### gcc: $f"; cat "$f.gcc.log"; } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
             if command -v clang >/dev/null 2>&1; then
-              clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
+              if ! clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f" 2> "$f.clang.log"; then
+                { echo "### clang: $f"; cat "$f.clang.log"; } >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
             fi
           done
 
