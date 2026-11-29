@@ -54,6 +54,7 @@ cada lista dice de qué forma se trata; los hijos son sus argumentos:
 Plantilla de estructura (los identificadores `parametro`, `Tipo` y `condicion`
 son marcadores de posición: **no es ejecutable tal cual**):
 
+<!-- doc-example: skip: plantilla con marcadores de posicion -->
 ```lisp
 (task nombre
   (params (parametro Tipo))
@@ -163,6 +164,7 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
 
 ### Múltiples Contratos
 
+<!-- doc-example: requires-smt: contrato entre dos variables -->
 ```lisp
 (task transferir
   (params (saldo i64) (monto i64))
@@ -188,6 +190,7 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
 
 SIL gestiona la memoria con **Arenas** que asignan y liberan en tiempo constante.
 
+<!-- doc-example: requires-smt: termino (get ...) fuera de intervalos -->
 ```lisp
 (task procesar
   (params (datos texto))
@@ -211,6 +214,9 @@ SIL no tiene recolector de basura. La memoria se libera determinísticamente.
 
 ### Ejemplo 1: Función Simple
 
+> **Nota de verificación:** `(* x x)` está fuera del dominio de intervalos; este ejemplo requiere `--features smt` para verificarse.
+
+<!-- doc-example: requires-smt: aritmetica no lineal -->
 ```lisp
 (task cuadrado
   (params (x i64))

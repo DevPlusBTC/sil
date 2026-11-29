@@ -172,6 +172,9 @@ Prefijo uniforme: `(op a b)`. Operandos son sexps.
 4. **UNSAT** → Compilación OK | **SAT** → Contraejemplo + Error
 
 ### 3.3 Tipos de Refinamiento
+> **Nota de verificación:** este contrato usa multiplicación y división; el backend de intervalos puede devolver `Indecidible`.
+
+<!-- doc-example: requires-smt: aritmetica no lineal -->
 ```lisp
 (task descuento
   (params (precio i64) (pct i64))

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working in this
 
 ## SIL — Semantic Intention Language
 
-Systems language in Spanish (CNL) with compile-time SMT verification. Compiles SIL → C99 / WASM / LLVM IR. Zero-cost arena memory, zero-trust capabilities (HMAC), fiber scheduler, lock-free channels, optional io_uring/eBPF.
+Systems language with S-expression surface syntax and Spanish examples, with compile-time SMT verification. Compiles SIL → C99 / WASM / LLVM IR. Normative grammar: `docs/SPEC-v2.md`. Zero-cost arena memory, zero-trust capabilities (HMAC), fiber scheduler, lock-free channels, optional io_uring/eBPF.
 
 ## Commands
 
@@ -37,10 +37,10 @@ Toolchain pinned to 1.97.1 (`rust-toolchain.toml`), MSRV 1.88.0. Use `--locked`.
 ## Pipeline
 
 ```
-.sil source
+.sexp source
   │ silc-frontend  — reader S-exp + AST builder → AST
   ▼ silc-causal-ir — lower to SSA IR (slotmap); SMT verify contracts
-      intervalos (default, pure Rust, sound/incomplete) | Z3 (feature `smt`, vendored)
+      intervalos (default, pure Rust, sound/incomplete) | Z3 (feature `smt`, fallback via gh-release/Z3 4.13.0)
       SHA3-512 cache skips re-verification
   ▼ silc-backend — codegen: c99.rs, wasm.rs, llvm.rs (feature `llvm`)
   ▼ silc-runtime + sil-rt (C) — arenas, capabilities, fibers, channels, aio, ebpf
@@ -50,7 +50,7 @@ Toolchain pinned to 1.97.1 (`rust-toolchain.toml`), MSRV 1.88.0. Use `--locked`.
 
 | Crate | Role |
 |-------|------|
-| `silc-frontend` | Lexer, parser, AST. `ast.rs`, `error.rs`, `lexer.rs`, `parser.rs` |
+| `silc-frontend` | S-exp reader + AST builder. `reader.rs`, `a_ast.rs`, `ast.rs`, `error.rs` (CNL lexer/parser eliminados) |
 | `silc-causal-ir` | SSA lowering (`lower.rs`), IR nodes (`nodes.rs`), SMT (`smt.rs`) |
 | `silc-backend` | C99, WASM, LLVM codegen |
 | `silc-runtime` | Rust FFI to C runtime (`sil-rt/`) |
@@ -60,19 +60,20 @@ Toolchain pinned to 1.97.1 (`rust-toolchain.toml`), MSRV 1.88.0. Use `--locked`.
 
 `sil-rt/` is plain C compiled via `silc-runtime/build.rs`. The C99 backend embeds its own arena runtime copy.
 
-## Known gaps (verified in code, not docs)
+## Known gaps and how to verify them
 
-- **WASM loops broken**: `Terminador::Salto` in `wasm.rs` is a no-op (`let _ = (destino, &frame_stack);`). `mientras`/`para` don't work in WASM. `if/else` works.
-- **ADTs**: `estructura`/`variante`/`modelo` parse but are not lowered or codegen'd — backend returns `TipoNoSoportado`.
-- **LLVM**: feature-gated, separate CI job (`ci-heavy.yml`), not in main build.
-- **Z3**: requires `--features smt` (vendored build needs Python+CMake on Linux).
-- **Services**: `servicio` parses, codegen emits bootstrap + stubs only.
+Do not trust a capability claim without running its test. Current map:
+`docs/CAPABILITIES.md`. Status matrix: `docs/WHITE_PAPER.md`.
+
+- **SMT**: intervalos por defecto (sound/incompleto); Z3 solo con `--features smt` y como fallback. Cadenas `Indecidible` no son falsos negativos.
+- **LLVM**: feature-gated, validado en el job `llvm-test` de `ci-heavy.yml`; no compila localmente sin LLVM 17.
+- **WASM / ADTs / servicios**: los commits históricos de codegen no garantizan soporte vigente. Verifica con el comando de `docs/CAPABILITIES.md` antes de afirmar la capacidad.
 
 ## CI (`.github/workflows/`)
 
 - `rust.yml` — fmt, build, test, clippy, C99 example validation (gcc/clang `-Werror`). Per-crate with `-j 1` to avoid OOM.
 - `ci-heavy.yml` — SMT (Z3) tests, fuzzing (nightly + ASan), LLVM test, reproducibility. Nightly cron.
-- `release.yml` — build + test + publish.
+- `release.yml` — audit + deny + reproducibilidad, binarios multiplataforma, SBOM y atestación de procedencia; se dispara con tags `v*`.
 
 ## Conventions
 
@@ -83,7 +84,7 @@ Toolchain pinned to 1.97.1 (`rust-toolchain.toml`), MSRV 1.88.0. Use `--locked`.
 
 ## Docs
 
-`docs/WHITE_PAPER.md` (aspirational + status matrix), `docs/SPEC.md` (implemented grammar/API), `docs/API.md`, `docs/USER_GUIDE.md`. Note: `WHITE_PAPER.md` still has stale test counts and some overstated claims — `scripts/test_counts.py` syncs the counts; the prose is not auto-checked.
+`docs/SPEC-v2.md` (gramática normativa S-exp), `docs/WHITE_PAPER.md` (matriz de estado), `docs/SPEC.md` (resumen implementado), `docs/API.md`, `docs/USER_GUIDE.md`, `docs/CAPABILITIES.md` (capacidad → test), `ARCHITECTURE.md`, `CHANGELOG.md` y `docs/adr/` (decisiones). `scripts/test_counts.py` sincroniza los conteos; los ejemplos ejecutables se validan con `scripts/check_doc_examples.py`.
 
 ## graphify
 

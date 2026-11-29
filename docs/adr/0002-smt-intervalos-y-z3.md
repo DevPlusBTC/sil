@@ -10,7 +10,7 @@ Accepted
 El verificador de intervalos es *sound* pero incompleto: con asunciones del tipo `Var >= Var` no propaga la cota y devuelve `Indecidible`. El job SMT de CI necesitaba Z3, pero el job LLVM compila el mismo workspace sin la feature `smt`; un test CLI que exigía Z3 fallaba allí con «SMT no pudo decidir» por ausencia de capacidad, no por una violación real.
 
 ## Decision
-Mantener intervalos como primer verificador y usar Z3 como fallback dentro de la CLI cuando el resultado es `Indecidible`. Fijar `z3 = "=0.20.2"` con `features = ["gh-release"]` y `Z3_SYS_Z3_VERSION=4.13.0` para evitar el Z3 4.16 vendored que exige GCC 13. No exigir la variable `SIL_USE_Z3`.
+Mantener intervalos como primer verificador y usar Z3 como fallback dentro de la CLI cuando el resultado es `Indecidible`. Fijar `z3 = "=0.25.0"` con `features = ["gh-release"]` y `Z3_SYS_Z3_VERSION=4.13.0` para evitar el Z3 vendored que exige GCC 13; `z3-sys 0.14.2` incorpora `zip 9.9.0` y cierra los advisories heredados. No exigir la variable `SIL_USE_Z3`.
 
 ## Alternatives Considered
 
@@ -32,4 +32,4 @@ Mantener intervalos como primer verificador y usar Z3 como fallback dentro de la
 ## Consequences
 - `check_verifica_let` se extirpó; lo sustituye un test de IR que comprueba que `let` define un `ValueId` y que `prove` lo referencia, con RED demostrada al mutar `a_formula`.
 - Z3 sigue siendo opt-in en `silc-cli` (`default = []`).
-- Los advisories de `cargo audit` sobre `z3 0.20.2` están pendientes y bloquean la release; no se silenciaron con allows.
+- Los advisories de `cargo audit` sobre `z3 0.20.2` se cerraron actualizando a `0.25.0` (`RUSTSEC-2026-0295`) y a `zip 9.9.0`; no se silenciaron con allows. `cargo audit` y `cargo deny` quedan en verde.
