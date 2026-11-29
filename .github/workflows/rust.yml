@@ -14,6 +14,7 @@ on:
       - 'silc-core/**'
       - 'examples/**'
       - '.github/workflows/rust.yml'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 env:
