@@ -1,4 +1,4 @@
-//! silc CLI: compilador SIL Fase 0.
+//! silc CLI: compilador SIL con frontend S-exp.
 //!
 //! M8: pipeline end-to-end real — S-exp reader → AST builder → lower → SMT → codegen.
 //! Comandos: build, check, run, emit-smt, lsp, --version.
@@ -15,7 +15,7 @@ mod lsp;
 #[command(
     name = "silc",
     version,
-    about = "Compilador SIL (Semantic Intention Language) - Fase 0"
+    about = "Compilador SIL (Semantic Intention Language) - sintaxis S-exp"
 )]
 struct Cli {
     /// Nivel de verbosidad (-v, -vv)
