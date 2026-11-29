@@ -1,6 +1,6 @@
 # Changelog
 
-> **Versión propuesta:** `v2.0.0` (rompimiento de sintaxis: CNL → S-exp). Gates `cargo audit` y `cargo deny` corregidos; queda la decisión de versión y taggear desde `main` verde.
+> **Versión publicada:** `v2.0.0` (rompimiento de sintaxis: CNL → S-exp). Release con binarios, SBOM y atestación. Siguiente hito: `R-01` (ejecutar el C emitido en CI y comparar `stdout`).
 
 ## Unreleased
 
