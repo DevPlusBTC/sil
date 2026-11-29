@@ -144,6 +144,7 @@ CLASE        ::= "service" | "task" | "struct" | "variant" | "capability" ;
 
 ### 2.1 `task`
 
+<!-- doc-example: requires-smt: postcondicion entre dos variables -->
 ```lisp
 (task sumar
   (params (x i64) (y i64))
@@ -890,6 +891,7 @@ definir tarea insegura(monto: Entero64) -> Entero64:
     retornar monto
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task insegura
   (params (monto i64))
@@ -910,6 +912,7 @@ definir tarea test_fiber():
     retornar verdadero
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task test_fiber
   (params)
@@ -936,6 +939,7 @@ definir tarea test_scheduler_real():
     retornar verdadero
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task test_scheduler_real
   (params)
