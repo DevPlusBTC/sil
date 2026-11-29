@@ -1,12 +1,13 @@
-# SIL Language Specification (Implemented v0.1.0)
+# SIL Language Specification (S-exp, v2.0.0 propuesta)
 
-**Versión:** 0.1.0 | **Fecha:** 2026-10-04 | **Estado:** Beta Funcional
+**Versión:** 2.0.0 (propuesta, pendiente de tag) | **Fecha:** 2026-11-29 | **Estado:** Beta Funcional
+**Especificación normativa:** [`SPEC-v2.md`](SPEC-v2.md) — este documento es el resumen de estado implementado.
 
 ---
 
 ## 1. Resumen de Implementación Actual
 
-Este documento describe **qué está implementado y funcional** en SIL v0.1.0 vs la especificación completa del [WHITE_PAPER.md](WHITE_PAPER.md).
+Este documento describe **qué está implementado y funcional** en SIL v2.0.0 (propuesta) vs la especificación completa del [WHITE_PAPER.md](WHITE_PAPER.md). La gramática normativa S-exp vive en [SPEC-v2.md](SPEC-v2.md).
 
 | Componente | Implementado | Notas |
 |------------|--------------|-------|
@@ -29,7 +30,7 @@ certificaciones militares.
 
 ## 2. Gramática SIL Implementada (S-expressions)
 
-La sintaxis de SIL v0.1.0 es un subconjunto mínimo de S-expressions.
+La sintaxis de SIL v2.0.0 (propuesta) es un subconjunto mínimo de S-expressions.
 No hay INDENT/DEDENT, no hay precedencia de operadores, no hay keywords
 reservadas fuera de posición de cabeza de forma.
 
@@ -192,7 +193,7 @@ Si `pct = 60` → Error: `SMT SAT: contraejemplo pct=60 rompe final >= precio/2`
 
 ### 4.1 Target C99 (`--target c99`)
 ```bash
-silc build prog.sil --target c99 -o prog.c
+silc build prog.sexp --target c99 -o prog.c
 ```
 - Emite C99. `silc build --cc` compila con `-std=c99 -O2 -Wall`; `silc run` con `-std=c99 -O2`
 - Runtime embebido: `sil_arena_*`, tipos `SilTexto_`, `SilCap_`, `Entero64`
@@ -201,7 +202,7 @@ silc build prog.sil --target c99 -o prog.c
 
 ### 4.2 Target WASM (`--target wasm`)
 ```bash
-silc build prog.sil --target wasm -o prog.wasm
+silc build prog.sexp --target wasm -o prog.wasm
 ```
 - Emite WASM válido (magic `\0asm`)
 - Validador `wasmparser` integrado en tests
@@ -210,7 +211,7 @@ silc build prog.sil --target wasm -o prog.wasm
 
 ### 4.3 Verificación SMT (`emit-smt`)
 ```bash
-silc emit-smt prog.sil
+silc emit-smt prog.sexp
 ```
 Emite SMT-LIB2 (QF_LIA):
 ```smt
@@ -229,14 +230,14 @@ Emite SMT-LIB2 (QF_LIA):
 
 | Comando | Descripción |
 |---------|-------------|
-| `silc check <file.sil>` | Verifica sintaxis + contratos SMT |
-| `silc build <file.sil> --target c99\|wasm -o <out>` | Genera C99 o WASM |
-| `silc emit-smt <file.sil>` | Emite script SMT-LIB2 QF_LIA |
-| `silc emit-rust <file.sil> -o <out.rs>` | Emite código Rust legible para auditoría humana |
-| `silc run <file.sil>` | Compila a C y ejecuta (requiere tarea principal sin parámetros) |
+| `silc check <file.sexp>` | Verifica sintaxis + contratos SMT |
+| `silc build <file.sexp> --target c99\|wasm -o <out>` | Genera C99 o WASM |
+| `silc emit-smt <file.sexp>` | Emite script SMT-LIB2 QF_LIA |
+| `silc emit-rust <file.sexp> -o <out.rs>` | Emite código Rust legible para auditoría humana |
+| `silc run <file.sexp>` | Compila a C y ejecuta (requiere tarea principal sin parámetros) |
 | `silc lsp` | Inicia servidor LSP (JSON-RPC 2.0 por stdio) |
 
-**Extensiones de archivo:** `.sil` (legacy CNL, deprecated) y `.sexp` (nativo S-exp). El frontend detecta el formato por el primer carácter no-whitespace: `(` → S-exp, otro → error (CNL removido).
+**Extensiones de archivo:** se recomienda `.sexp`; el reader ignora la extensión y decide por el primer carácter no-whitespace: `(` → S-exp, otro → error (CNL removido).
 
 **Códigos de salida:** 0=OK, 1=Error (sintaxis, SMT o E/S)
 
@@ -273,7 +274,7 @@ Emite SMT-LIB2 (QF_LIA):
 
 ---
 
-## 8. Limitaciones Conocidas v0.1.0
+## 8. Limitaciones Conocidas v2.0.0 (propuesta)
 
 | Limitación | Workaround |
 |------------|------------|
@@ -291,7 +292,7 @@ Emite SMT-LIB2 (QF_LIA):
 
 ## 9. Versionado y Compatibilidad
 
-- **SemVer:** v0.1.0 = Beta (breaking changes esperados)
+- **SemVer:** v2.0.0 (propuesta) = rompimiento de sintaxis confirmado (CNL → S-exp)
 - **MSRV:** 1.88.0 (mínimo declarado por las dependencias); CI usa 1.97.1
 - **Targets:** x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu, aarch64-apple-darwin (CI)
 - **Publicación:** 4 crates en crates.io (`silc-frontend`, `silc-causal-ir`, `silc-backend`, `silc-runtime` v0.1.0); `silc-cli` y `silc-contracts` se instalan desde el repositorio

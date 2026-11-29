@@ -46,9 +46,10 @@ Tipos: `Entero64`, `Flotante64`, `Booleano`, `Texto`, `USD`, `EUR`,
 `CapacidadHardware`, `Void`, `Lista de T`, `Mapa de K a V`, `Conjunto de T`,
 `Tupla(...)` y tipos nominales.
 
-`silc check` usa Z3 por defecto (feature `smt` del CLI). Con
-`--no-default-features` usa el verificador de intervalos. A nivel de librería,
-`verificar_tarea` usa intervalos y `VerificadorZ3` requiere la feature `smt`.
+`silc check` usa el verificador de intervalos por defecto. Al compilar el CLI con
+`--features smt`, Z3 se usa como fallback cuando los intervalos devuelven
+`Indecidible`. A nivel de librería, `verificar_tarea` usa intervalos y
+`VerificadorZ3` requiere la feature `smt`.
 
 ---
 
@@ -156,6 +157,6 @@ Métodos implementados:
 - `initialize`, `initialized`, `shutdown`, `exit`
 - `textDocument/didOpen`, `didChange`, `didClose`
 - `textDocument/publishDiagnostics` (errores léxicos y sintácticos)
-- `textDocument/completion` (palabras clave y tipos primitivos)
+- `textDocument/completion` (formas S-exp, tipos, permisos, operadores y literales)
 
 Pendiente: hover, definición, formateador, debugger.

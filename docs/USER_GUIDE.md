@@ -38,8 +38,8 @@ SIL (Semantic Intention Language) es un lenguaje de programación de sistemas di
 
 Verificar:
 ```bash
-silc check incrementar.sil
-# incrementar.sil: OK (1 tareas verificadas)
+silc check incrementar.sexp
+# incrementar.sexp: OK (1 tareas verificadas)
 ```
 
 ---
@@ -62,7 +62,7 @@ cada lista dice de qué forma se trata; los hijos son sus argumentos:
 
 ### Delimitadores y Comentarios
 
-SIL v0.1.0 usa **paréntesis** como único delimitador. No hay INDENT/DEDENT ni
+SIL v2.0.0 (propuesta) usa **paréntesis** como único delimitador. No hay INDENT/DEDENT ni
 llaves: el anidamiento de listas define la estructura.
 
 Los comentarios empiezan con `;` y llegan hasta el final de la línea:
