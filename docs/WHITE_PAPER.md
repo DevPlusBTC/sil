@@ -492,7 +492,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 |- Validación del backend LLVM en CI ✅ (job `llvm-test` Ubuntu 22.04 + LLVM 17)
 |- Certificaciones militares (objetivos de diseño)
 
-**Siguiente paso realista:** cerrar los gates de auditoría de dependencias (`cargo audit` y `cargo deny`, hoy en rojo) y publicar `v2.0.0` desde `main` verde.
+**Siguiente paso realista:** `R-01` — job de CI que compile y ejecute el C emitido de `examples/valid`, comparando `stdout` con valores esperados (hoja de ruta completa en `docs/AUDITORIA.md` §7).
 
 ---
 
