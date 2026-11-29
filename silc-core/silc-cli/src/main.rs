@@ -254,11 +254,35 @@ fn compilar_archivo(path: &Path, smt_timeout: u64) -> Result<Compilado> {
                 }
             }
         } else {
-            // Z3 no habilitado: usar intervalos directamente
+            // Intervalos primero: rápidos y siempre disponibles. Si no deciden,
+            // Z3 cierra el hueco incompleto del backend de intervalos.
+            let mut cache = silc_causal_ir::smt::CacheLemas::cargar();
             for ir in &programa_ir.tareas {
-                silc_causal_ir::smt::verificar_tarea(ir, smt_timeout)
-                    .map_err(|e| miette::miette!("{}: {}", path.display(), e))?;
+                let mut backend_intervalos = silc_causal_ir::smt::VerificadorIntervalos::new();
+                match silc_causal_ir::smt::verificar_tarea_con(
+                    ir,
+                    &mut backend_intervalos,
+                    &mut cache,
+                    smt_timeout,
+                ) {
+                    Ok(()) => {}
+                    Err(silc_causal_ir::smt::ErrorSMT::Indecidible { .. }) => {
+                        debug!(tarea = %ir.nombre, "intervalos indecidibles, usando Z3");
+                        let mut backend_z3 = silc_causal_ir::smt::VerificadorZ3::new();
+                        silc_causal_ir::smt::verificar_tarea_con(
+                            ir,
+                            &mut backend_z3,
+                            &mut cache,
+                            smt_timeout,
+                        )
+                        .map_err(|e| miette::miette!("{}: {}", path.display(), e))?;
+                    }
+                    Err(e) => {
+                        return Err(miette::miette!("{}: {}", path.display(), e));
+                    }
+                }
             }
+            cache.persistir();
         }
     }
 

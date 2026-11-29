@@ -67,17 +67,18 @@ pub fn emitir(tarea: &TareaIR) -> Result<String, ErrorLLVM> {
 #[cfg(feature = "llvm")]
 mod llvm_impl {
     use super::*;
+    use inkwell::basic_block::BasicBlock;
     use inkwell::builder::Builder;
     use inkwell::context::Context;
     use inkwell::module::Module;
     use inkwell::types::BasicTypeEnum;
     use inkwell::values::{BasicValueEnum, FunctionValue, PhiValue};
     use inkwell::AddressSpace;
-    use inkwell::BasicBlock;
     use silc_causal_ir::nodes::{
         BlockId, Bloque, Constante, InstrCausal, OpArit, OpCmp, OpIO, Terminador, ValueId,
     };
-    use std::collections::{HashMap, HashSet, VecDeque};
+    use slotmap::Key;
+    use std::collections::{HashMap, HashSet};
 
     pub(super) fn tipo_llvm<'ctx>(
         context: &'ctx Context,
@@ -192,10 +193,10 @@ mod llvm_impl {
         Ok(())
     }
 
-    struct CodegenLLVM<'ctx> {
+    pub(super) struct CodegenLLVM<'ctx, 'b> {
         context: &'ctx Context,
-        module: &'ctx Module<'ctx>,
-        builder: &'ctx Builder<'ctx>,
+        module: &'b Module<'ctx>,
+        builder: &'b Builder<'ctx>,
         function: FunctionValue<'ctx>,
         tarea: &'ctx TareaIR,
         vars_llvm: HashMap<ValueId, BasicValueEnum<'ctx>>,
@@ -205,11 +206,11 @@ mod llvm_impl {
         process_order: Vec<BlockId>,
     }
 
-    impl<'ctx> CodegenLLVM<'ctx> {
-        fn new(
+    impl<'ctx, 'b> CodegenLLVM<'ctx, 'b> {
+        pub(super) fn new(
             context: &'ctx Context,
-            module: &'ctx Module<'ctx>,
-            builder: &'ctx Builder<'ctx>,
+            module: &'b Module<'ctx>,
+            builder: &'b Builder<'ctx>,
             function: FunctionValue<'ctx>,
             tarea: &'ctx TareaIR,
         ) -> Result<Self, ErrorLLVM> {
@@ -244,11 +245,11 @@ mod llvm_impl {
             }
 
             let mut phi_candidates: HashSet<ValueId> = HashSet::new();
-            for (bid, preds) in &predecessors {
+            for preds in predecessors.values() {
                 if preds.len() > 1 {
                     let mut assigned_in_pred: HashMap<ValueId, usize> = HashMap::new();
                     for pred in preds {
-                        if let Some(b) = tarea.bloques.get(pred) {
+                        if let Some(b) = tarea.bloques.get(*pred) {
                             for instr in &b.instrs {
                                 if let Some(dest) = instr.resultado {
                                     *assigned_in_pred.entry(dest).or_insert(0) += 1;
@@ -282,15 +283,13 @@ mod llvm_impl {
 
         fn compute_process_order(
             tarea: &TareaIR,
-            predecessors: &HashMap<BlockId, Vec<BlockId>>,
+            _predecessors: &HashMap<BlockId, Vec<BlockId>>,
         ) -> Vec<BlockId> {
             let mut visited = HashSet::new();
             let mut order = Vec::new();
             let mut stack = Vec::new();
 
-            if let Some(entry_bid) = tarea.bloques.keys().next() {
-                stack.push(*entry_bid);
-            }
+            stack.push(tarea.entrada);
 
             while let Some(bid) = stack.pop() {
                 if visited.contains(&bid) {
@@ -299,7 +298,7 @@ mod llvm_impl {
                 visited.insert(bid);
                 order.push(bid);
 
-                if let Some(b) = tarea.bloques.get(&bid) {
+                if let Some(b) = tarea.bloques.get(bid) {
                     match &b.terminador {
                         Terminador::Salto(target) => stack.push(*target),
                         Terminador::Rama { entonces, sino, .. } => {
@@ -312,19 +311,19 @@ mod llvm_impl {
             }
 
             for bid in tarea.bloques.keys() {
-                if !visited.contains(bid) {
-                    order.push(*bid);
+                if !visited.contains(&bid) {
+                    order.push(bid);
                 }
             }
             order
         }
 
-        fn run(&mut self) -> Result<(), ErrorLLVM> {
+        pub(super) fn run(&mut self) -> Result<(), ErrorLLVM> {
             for &bid in &self.process_order {
                 let name = if self.blocks_llvm.is_empty() {
                     "entry"
                 } else {
-                    &format!("block_{}", bid.0)
+                    &format!("block_{}", bid.data().as_ffi())
                 };
                 let block = self.context.append_basic_block(self.function, name);
                 self.blocks_llvm.insert(bid, block);
@@ -332,10 +331,11 @@ mod llvm_impl {
 
             self.insert_phi_nodes()?;
 
-            for &bid in &self.process_order {
+            let process_order = self.process_order.clone();
+            for bid in process_order {
                 if let Some(block) = self.blocks_llvm.get(&bid) {
                     self.builder.position_at_end(*block);
-                    if let Some(bloque) = self.tarea.bloques.get(&bid) {
+                    if let Some(bloque) = self.tarea.bloques.get(bid) {
                         self.generar_bloque(bloque)?;
                     }
                 }
@@ -352,7 +352,7 @@ mod llvm_impl {
                         self.builder.position_at_end(*block);
                         let mut vars_needing_phi = HashSet::new();
                         for pred in preds {
-                            if let Some(pb) = self.tarea.bloques.get(pred) {
+                            if let Some(pb) = self.tarea.bloques.get(*pred) {
                                 for instr in &pb.instrs {
                                     if let Some(dest) = instr.resultado {
                                         if self.variable_used_after(dest, bid) {
@@ -362,7 +362,7 @@ mod llvm_impl {
                                 }
                             }
                         }
-                        for (&var, &val) in &self.vars_llvm {
+                        for &var in self.vars_llvm.keys() {
                             if self.variable_used_after(var, bid) {
                                 let mut distinct = HashSet::new();
                                 for pred in preds {
@@ -377,7 +377,9 @@ mod llvm_impl {
                         for var in vars_needing_phi {
                             if let Some(&val) = self.vars_llvm.get(&var) {
                                 let ty = val.get_type();
-                                let phi = self.builder.build_phi(ty, &format!("phi_{}", var.0))?;
+                                let phi = self
+                                    .builder
+                                    .build_phi(ty, &format!("phi_{}", var.data().as_ffi()))?;
                                 self.phi_vars.insert(var, phi);
                                 self.vars_llvm.insert(var, phi.as_basic_value());
                             }
@@ -396,7 +398,7 @@ mod llvm_impl {
                     continue;
                 }
                 visited.insert(bid);
-                if let Some(b) = self.tarea.bloques.get(&bid) {
+                if let Some(b) = self.tarea.bloques.get(bid) {
                     for instr in &b.instrs {
                         match &instr.op {
                             Operacion::BinOpSegura { lhs, rhs, .. }
@@ -419,15 +421,8 @@ mod llvm_impl {
                                     return true;
                                 }
                             }
-                            Operacion::Retornar { valor } => {
-                                if *valor == var {
-                                    return true;
-                                }
-                            }
-                            Operacion::SolicitarCapacidad { req } => {
-                                if req.recurso.as_ref() == Some(&var) {
-                                    return true;
-                                }
+                            Operacion::Retornar { valor } if *valor == Some(var) => {
+                                return true;
                             }
                             _ => {}
                         }
@@ -438,10 +433,8 @@ mod llvm_impl {
                                 return true;
                             }
                         }
-                        Terminador::Retorno(Some(v)) => {
-                            if *v == var {
-                                return true;
-                            }
+                        Terminador::Retorno(Some(v)) if *v == var => {
+                            return true;
                         }
                         _ => {}
                     }
@@ -460,25 +453,18 @@ mod llvm_impl {
 
         fn complete_phi_nodes(&mut self) -> Result<(), ErrorLLVM> {
             for (&var, phi) in &self.phi_vars {
-                let mut incoming = Vec::new();
-                for (&bid, block) in &self.blocks_llvm {
-                    self.builder.position_at_end(*block);
-                    if let Some(bloque) = self.tarea.bloques.get(&bid) {
-                        if let Some(preds) = self.predecessors.get(&bid) {
-                            if preds.len() > 1 {
+                for bid in self.blocks_llvm.keys() {
+                    if let Some(preds) = self.predecessors.get(bid) {
+                        if preds.len() > 1 {
+                            if let Some(val) = self.vars_llvm.get(&var) {
                                 for pred in preds {
-                                    if let Some(val) = self.vars_llvm.get(&var) {
-                                        if let Some(pred_block) = self.blocks_llvm.get(pred) {
-                                            incoming.push((*val, *pred_block));
-                                        }
+                                    if let Some(pred_block) = self.blocks_llvm.get(pred) {
+                                        phi.add_incoming(&[(val, *pred_block)]);
                                     }
                                 }
                             }
                         }
                     }
-                }
-                if !incoming.is_empty() {
-                    phi.add_incoming(&incoming);
                 }
             }
             Ok(())
@@ -519,7 +505,9 @@ mod llvm_impl {
                     }
                 }
                 Retornar { .. } => {}
-                InvocarIO { operacion, args } => {
+                InvocarIO {
+                    operacion, args, ..
+                } => {
                     let fn_name = match operacion {
                         OpIO::LeerArchivo => "sil_io_leer_archivo",
                         OpIO::EscribirArchivo => "sil_io_escribir_archivo",
@@ -582,30 +570,26 @@ mod llvm_impl {
                         .module
                         .get_function("sil_cap_solicitar")
                         .ok_or_else(|| ErrorLLVM::Llvm("sil_cap_solicitar no encontrado".into()))?;
-                    let recurso = req
-                        .recurso
-                        .as_ref()
-                        .map(|r| self.get_var(*r))
-                        .transpose()?
-                        .unwrap_or_else(|| {
-                            self.context
-                                .i8_type()
-                                .ptr_type(AddressSpace::default())
-                                .const_null()
-                                .into()
-                        });
+                    let recurso = match &req.recurso {
+                        Some(r) => self
+                            .builder
+                            .build_global_string_ptr(r, "cap_recurso")?
+                            .as_pointer_value(),
+                        None => self
+                            .context
+                            .i8_type()
+                            .ptr_type(AddressSpace::default())
+                            .const_null(),
+                    };
                     let call = self.builder.build_call(
                         fn_val,
                         &[
                             recurso.into(),
                             self.context
                                 .i64_type()
-                                .const_int(req.permisos as u64, false)
+                                .const_int(req.permiso as u64, false)
                                 .into(),
-                            self.context
-                                .i64_type()
-                                .const_int(req.ttl_ns.unwrap_or(0) as u64, false)
-                                .into(),
+                            self.context.i64_type().const_int(req.ttl_ns, false).into(),
                         ],
                         "cap_req",
                     )?;
@@ -615,7 +599,7 @@ mod llvm_impl {
                         }
                     }
                 }
-                ValidarCapacidad { cap, .. } => {
+                ValidarCapacidad { token, .. } => {
                     let fn_val = self
                         .module
                         .get_function("sil_cap_validar")
@@ -623,7 +607,7 @@ mod llvm_impl {
                     let _ = self.builder.build_call(
                         fn_val,
                         &[
-                            self.get_var(*cap)?.into(),
+                            self.get_var(*token)?.into(),
                             self.context
                                 .i8_type()
                                 .ptr_type(AddressSpace::default())

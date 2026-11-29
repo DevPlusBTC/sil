@@ -1,6 +1,7 @@
 //! Las formas nuevas bajan a IR con operaciones reales (no TODO).
 
 use silc_causal_ir::lower::bajar_tarea;
+use silc_causal_ir::nodes::{ClaseInvariante, FormulaLogica, Operacion, ValueId};
 use silc_frontend::a_ast::parsear;
 
 fn baja(src: &str) -> silc_causal_ir::nodes::TareaIR {
@@ -177,4 +178,47 @@ fn usos_sin_declarar_fallan() {
         };
         assert!(bajar_tarea(t).is_err(), "debió fallar: {src}");
     }
+}
+
+fn usa_var_id(f: &FormulaLogica, id: ValueId) -> bool {
+    match f {
+        FormulaLogica::VarId(v) => *v == id,
+        FormulaLogica::BinOp { lhs, rhs, .. } => usa_var_id(lhs, id) || usa_var_id(rhs, id),
+        FormulaLogica::No(x) => usa_var_id(x, id),
+        _ => false,
+    }
+}
+
+#[test]
+fn let_genera_definicion_ssa_usada_por_la_demostracion() {
+    let ir = baja(
+        "(task f
+  (params (monto i64) (saldo i64))
+  (returns booleano)
+  (body
+    (assume (> monto 0))
+    (assume (>= saldo monto))
+    (let nuevo_saldo (- saldo monto))
+    (prove (>= nuevo_saldo 0))
+    (return verdadero)))",
+    );
+
+    // El `let` debe definir un ValueId con nombre fuente, no dejar una variable libre.
+    let id = ir
+        .bloques
+        .values()
+        .flat_map(|b| &b.instrs)
+        .find_map(|i| match &i.op {
+            Operacion::AsignarArena { nombre, .. } if nombre == "nuevo_saldo" => i.resultado,
+            _ => None,
+        })
+        .expect("let debe bajar a una definición SSA");
+    assert_eq!(ir.nombres.get(&id).map(String::as_str), Some("nuevo_saldo"));
+
+    assert!(
+        ir.invariantes(ClaseInvariante::Demostracion)
+            .iter()
+            .any(|inv| usa_var_id(&inv.formula, id)),
+        "prove debe referirse al ValueId del let, no a una variable libre"
+    );
 }

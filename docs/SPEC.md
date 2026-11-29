@@ -307,12 +307,12 @@ Conteo generado con `python3 scripts/test_counts.py`; la CI ejecuta
 | Crate | Tests |
 |---|---|
 | `silc-backend` | 31 |
-| `silc-causal-ir` | 31 |
+| `silc-causal-ir` | 32 |
 | `silc-cli` | 26 |
 | `silc-contracts` | 17 |
 | `silc-frontend` | 21 |
 | `silc-runtime` | 16 |
-| `silc-test` | 40 |
+| `silc-test` | 39 |
 | `sil-rt (C, casos)` | 52 |
 | **Total** | **234** |
 <!-- /generado -->
