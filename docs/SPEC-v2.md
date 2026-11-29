@@ -233,6 +233,10 @@ parser actual no valida el vocabulario.
   (bandwidth "10Gbps"))
 ```
 
+> **Fragmento de gramática:** esta forma declara una capacidad; `silc check`
+> exige además al menos una tarea o un tipo en el documento, así que el bloque
+> aislado no es un programa ejecutable.
+
 Los tres hijos son obligatorios y en ese orden. `resource` y `bandwidth` exigen
 texto entre comillas (`texto_esperado`); `port` exige entero no negativo
 (`puerto_fuera_de_rango`). En CNL el límite se escribía como
@@ -247,6 +251,9 @@ texto entre comillas (`texto_esperado`); `port` exige entero no negativo
   (export task cobrar)
   (export struct Recibo))
 ```
+
+> **Fragmento de gramática:** un módulo solo exporta nombres; `silc check`
+> exige además al menos una tarea o un tipo en el documento.
 
 `CLASE` ∈ `{service, task, struct, variant, capability}` (las cinco variantes de
 `ClaseExportada`). Cualquier otro átomo → `clase_exportada_invalida`.
