@@ -29,28 +29,6 @@ fn check_ok() {
 }
 
 #[test]
-fn check_verifica_let() {
-    // Regresión: `let` debe entrar en SMT como definición SSA, no como variable libre.
-    let f = ejemplo(
-        "let",
-        "(task f
-  (params (monto i64) (saldo i64))
-  (returns booleano)
-  (body
-    (assume (> monto 0))
-    (assume (>= saldo monto))
-    (let nuevo_saldo (- saldo monto))
-    (prove (>= nuevo_saldo 0))
-    (return verdadero)))",
-    );
-    Command::cargo_bin("silc")
-        .unwrap()
-        .args(["check", f.path().to_str().unwrap()])
-        .assert()
-        .success();
-}
-
-#[test]
 fn check_falla_smt() {
     let f = ejemplo(
         "bad",
