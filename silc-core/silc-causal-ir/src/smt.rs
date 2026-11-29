@@ -1111,7 +1111,9 @@ pub mod z3_backend {
                     }
                     SatResult::Unknown => ResultadoVerif::Desconocido,
                 };
-                solver.pop(1);
+                if solver.pop(1).is_err() {
+                    return ResultadoVerif::Desconocido;
+                }
                 r
             })
         }
