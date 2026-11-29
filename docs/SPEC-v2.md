@@ -844,6 +844,7 @@ definir tarea test_z3(x: Entero64) -> Booleano:
     retornar verdadero
 ```
 
+<!-- doc-example: requires-smt: ejemplo del backend Z3 -->
 ```lisp
 (task test_z3
   (params (x i64))
@@ -868,6 +869,7 @@ definir tarea test_z3_complex(x: Entero64, y: Entero64) -> Booleano:
     retornar verdadero
 ```
 
+<!-- doc-example: requires-smt: ejemplo del backend Z3 -->
 ```lisp
 (task test_z3_complex
   (params (x i64) (y i64))

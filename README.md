@@ -77,6 +77,7 @@ silc emit-rust mi_servicio.sexp -o mi_servicio.rs
 
 ## Ejemplo SIL
 
+<!-- doc-example: requires-smt: contrato entre dos variables -->
 ```lisp
 (task procesar_pago
   (params (monto i64) (saldo i64))
