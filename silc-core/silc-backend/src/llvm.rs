@@ -245,7 +245,7 @@ mod llvm_impl {
             }
 
             let mut phi_candidates: HashSet<ValueId> = HashSet::new();
-            for (_bid, preds) in &predecessors {
+            for preds in predecessors.values() {
                 if preds.len() > 1 {
                     let mut assigned_in_pred: HashMap<ValueId, usize> = HashMap::new();
                     for pred in preds {
@@ -362,7 +362,7 @@ mod llvm_impl {
                                 }
                             }
                         }
-                        for (&var, _val) in &self.vars_llvm {
+                        for &var in self.vars_llvm.keys() {
                             if self.variable_used_after(var, bid) {
                                 let mut distinct = HashSet::new();
                                 for pred in preds {
@@ -421,10 +421,8 @@ mod llvm_impl {
                                     return true;
                                 }
                             }
-                            Operacion::Retornar { valor } => {
-                                if *valor == Some(var) {
-                                    return true;
-                                }
+                            Operacion::Retornar { valor } if *valor == Some(var) => {
+                                return true;
                             }
                             _ => {}
                         }
@@ -435,10 +433,8 @@ mod llvm_impl {
                                 return true;
                             }
                         }
-                        Terminador::Retorno(Some(v)) => {
-                            if *v == var {
-                                return true;
-                            }
+                        Terminador::Retorno(Some(v)) if *v == var => {
+                            return true;
                         }
                         _ => {}
                     }
