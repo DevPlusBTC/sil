@@ -32,7 +32,7 @@ SIL (Semantic Intention Language) es un lenguaje de programación de sistemas di
   (returns i64)
   (body
     (assume (> x 0))
-    (prove (> (+ x 1) 1))
+    (prove (> x 0))
     (return (+ x 1))))
 ```
 
@@ -50,6 +50,9 @@ silc check incrementar.sexp
 
 Un programa SIL consiste en formas S-expression entre paréntesis. La cabeza de
 cada lista dice de qué forma se trata; los hijos son sus argumentos:
+
+Plantilla de estructura (los identificadores `parametro`, `Tipo` y `condicion`
+son marcadores de posición: **no es ejecutable tal cual**):
 
 ```lisp
 (task nombre
@@ -151,10 +154,11 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
   (params (x i64))
   (returns i64)
   (body
+    (assume (>= x 0))
     (prove (>= x 0))
     (if (< x 0)
       (body (return (- 0 x)))
-      (body (return x)))))
+      (else (body (return x))))))
 ```
 
 ### Múltiples Contratos
@@ -170,6 +174,11 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
     (prove (>= (- saldo monto) 0))
     (return (- saldo monto))))
 ```
+
+> **Nota de verificación:** este contrato relaciona dos variables (`saldo` y
+> `monto`). El backend de intervalos por defecto es *sound* pero incompleto y
+> puede devolver `Indecidible`; compila el CLI con `--features smt` para que Z3
+> actúe como fallback.
 
 ---
 
@@ -187,6 +196,10 @@ SIL gestiona la memoria con **Arenas** que asignan y liberan en tiempo constante
     (assume (> (get datos len) 0))
     (return (get datos len))))
 ```
+
+> **Nota de verificación:** `(get datos len)` produce un término fuera del
+> dominio de intervalos; con el CLI por defecto puedes ver `Indecidible`. La
+> compilación `--features smt` habilita el fallback Z3.
 
 ### Sin Garbage Collector
 
@@ -274,6 +287,7 @@ SIL admite condicionales con `if`/`else` (ver Ejemplo 4), bucles con
   (params (n i64))
   (returns i64)
   (body
+    (assume (>= n 0))
     (while (> n 0)
       (body
         (invariant (>= n 0))

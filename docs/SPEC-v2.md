@@ -148,11 +148,15 @@ CLASE        ::= "service" | "task" | "struct" | "variant" | "capability" ;
 (task sumar
   (params (x i64) (y i64))
   (returns i64)
-  (requires (gt x 0))
-  (ensures (gt (add x y) y))
+  (requires (> x 0))
+  (ensures (> (+ x y) y))
   (body
-    (return (add x y))))
+    (return (+ x y))))
 ```
+
+> **Nota de verificación:** la postcondición `(> (+ x y) y)` relaciona dos
+> variables; el backend de intervalos por defecto puede devolver `Indecidible`.
+> Para verificar este ejemplo usa el CLI compilado con `--features smt`.
 
 | Elemento | Obligatorio | Aridad | Nota |
 |---|---|---|---|
@@ -198,7 +202,7 @@ uniforme: `(case Err)` es `aridad_invalida`. Cada `case` tiene exactamente
   (net 8080 (protocol tcp))
   (handler Pago (params (monto i64))
     (body
-      (assert (gt monto 0))
+      (assert (> monto 0))
       (return monto)))
   (task health
     (params)
