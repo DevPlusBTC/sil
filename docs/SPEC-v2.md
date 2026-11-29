@@ -144,15 +144,20 @@ CLASE        ::= "service" | "task" | "struct" | "variant" | "capability" ;
 
 ### 2.1 `task`
 
+<!-- doc-example: requires-smt: postcondicion entre dos variables -->
 ```lisp
 (task sumar
   (params (x i64) (y i64))
   (returns i64)
-  (requires (gt x 0))
-  (ensures (gt (add x y) y))
+  (requires (> x 0))
+  (ensures (> (+ x y) y))
   (body
-    (return (add x y))))
+    (return (+ x y))))
 ```
+
+> **Nota de verificación:** la postcondición `(> (+ x y) y)` relaciona dos
+> variables; el backend de intervalos por defecto puede devolver `Indecidible`.
+> Para verificar este ejemplo usa el CLI compilado con `--features smt`.
 
 | Elemento | Obligatorio | Aridad | Nota |
 |---|---|---|---|
@@ -198,7 +203,7 @@ uniforme: `(case Err)` es `aridad_invalida`. Cada `case` tiene exactamente
   (net 8080 (protocol tcp))
   (handler Pago (params (monto i64))
     (body
-      (assert (gt monto 0))
+      (assert (> monto 0))
       (return monto)))
   (task health
     (params)
@@ -229,6 +234,10 @@ parser actual no valida el vocabulario.
   (bandwidth "10Gbps"))
 ```
 
+> **Fragmento de gramática:** esta forma declara una capacidad; `silc check`
+> exige además al menos una tarea o un tipo en el documento, así que el bloque
+> aislado no es un programa ejecutable.
+
 Los tres hijos son obligatorios y en ese orden. `resource` y `bandwidth` exigen
 texto entre comillas (`texto_esperado`); `port` exige entero no negativo
 (`puerto_fuera_de_rango`). En CNL el límite se escribía como
@@ -243,6 +252,9 @@ texto entre comillas (`texto_esperado`); `port` exige entero no negativo
   (export task cobrar)
   (export struct Recibo))
 ```
+
+> **Fragmento de gramática:** un módulo solo exporta nombres; `silc check`
+> exige además al menos una tarea o un tipo en el documento.
 
 `CLASE` ∈ `{service, task, struct, variant, capability}` (las cinco variantes de
 `ClaseExportada`). Cualquier otro átomo → `clase_exportada_invalida`.
@@ -832,6 +844,7 @@ definir tarea test_z3(x: Entero64) -> Booleano:
     retornar verdadero
 ```
 
+<!-- doc-example: requires-smt: ejemplo del backend Z3 -->
 ```lisp
 (task test_z3
   (params (x i64))
@@ -856,6 +869,7 @@ definir tarea test_z3_complex(x: Entero64, y: Entero64) -> Booleano:
     retornar verdadero
 ```
 
+<!-- doc-example: requires-smt: ejemplo del backend Z3 -->
 ```lisp
 (task test_z3_complex
   (params (x i64) (y i64))
@@ -879,6 +893,7 @@ definir tarea insegura(monto: Entero64) -> Entero64:
     retornar monto
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task insegura
   (params (monto i64))
@@ -899,6 +914,7 @@ definir tarea test_fiber():
     retornar verdadero
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task test_fiber
   (params)
@@ -925,6 +941,7 @@ definir tarea test_scheduler_real():
     retornar verdadero
 ```
 
+<!-- doc-example: expect-failure: ejemplo invalido documentado -->
 ```lisp
 (task test_scheduler_real
   (params)

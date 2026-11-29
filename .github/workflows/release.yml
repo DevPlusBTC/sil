@@ -224,11 +224,11 @@ jobs:
           set -euo pipefail
           chmod +x bin/silc-linux-x64
           ./bin/silc-linux-x64 --version
-          printf '(task hola\n  (params)\n  (returns i64)\n  (body (prove (> 1 0)) (return 42)))\n' > hola.sil
-          ./bin/silc-linux-x64 check hola.sil
-          ./bin/silc-linux-x64 build hola.sil --target c99 -o hola.c
-          ./bin/silc-linux-x64 build hola.sil --target wasm -o hola.wasm
-          ./bin/silc-linux-x64 emit-smt hola.sil > hola.smt2
+          printf '(task hola\n  (params)\n  (returns i64)\n  (body (prove (> 1 0)) (return 42)))\n' > hola.sexp
+          ./bin/silc-linux-x64 check hola.sexp
+          ./bin/silc-linux-x64 build hola.sexp --target c99 -o hola.c
+          ./bin/silc-linux-x64 build hola.sexp --target wasm -o hola.wasm
+          ./bin/silc-linux-x64 emit-smt hola.sexp > hola.smt2
           test -s hola.c
           test -s hola.wasm
           test -s hola.smt2
@@ -275,7 +275,7 @@ jobs:
 
             ### Qué incluye
             - Compilador SIL (`silc`): `check`, `build`, `emit-smt`, `run`, `lsp`
-            - Frontend CNL determinista (lexer + parser + spans reales)
+            - Frontend S-exp normativo (`docs/SPEC-v2.md`; 23 formas, 10 BinOp, 13 TipoDato)
             - Backends C99 y WebAssembly
             - Runtime embebido (arenas O(1), capacidades, fibras, canales)
             - Verificación SMT (intervalos + backend Z3 opcional)
@@ -292,17 +292,18 @@ jobs:
             ```
 
             ### Documentación
-            - Especificación: `docs/SPEC.md`
+            - Especificación normativa S-exp: `docs/SPEC-v2.md`
+            - Estado implementado: `docs/SPEC.md`
             - Whitepaper: `docs/WHITE_PAPER.md`
             - Guía de usuario: `docs/USER_GUIDE.md`
             - API: `docs/API.md`
 
             ### Inicio rápido
             ```bash
-            silc check mi_servicio.sil
-            silc build mi_servicio.sil --target c99 -o mi_servicio.c
-            silc build mi_servicio.sil --target wasm -o mi_servicio.wasm
-            silc emit-smt mi_servicio.sil
+            silc check mi_servicio.sexp
+            silc build mi_servicio.sexp --target c99 -o mi_servicio.c
+            silc build mi_servicio.sexp --target wasm -o mi_servicio.wasm
+            silc emit-smt mi_servicio.sexp
             ```
           generate_release_notes: false
           files: release-assets/*

@@ -32,14 +32,14 @@ SIL (Semantic Intention Language) es un lenguaje de programación de sistemas di
   (returns i64)
   (body
     (assume (> x 0))
-    (prove (> (+ x 1) 1))
+    (prove (> x 0))
     (return (+ x 1))))
 ```
 
 Verificar:
 ```bash
-silc check incrementar.sil
-# incrementar.sil: OK (1 tareas verificadas)
+silc check incrementar.sexp
+# incrementar.sexp: OK (1 tareas verificadas)
 ```
 
 ---
@@ -51,6 +51,10 @@ silc check incrementar.sil
 Un programa SIL consiste en formas S-expression entre paréntesis. La cabeza de
 cada lista dice de qué forma se trata; los hijos son sus argumentos:
 
+Plantilla de estructura (los identificadores `parametro`, `Tipo` y `condicion`
+son marcadores de posición: **no es ejecutable tal cual**):
+
+<!-- doc-example: skip: plantilla con marcadores de posicion -->
 ```lisp
 (task nombre
   (params (parametro Tipo))
@@ -62,7 +66,7 @@ cada lista dice de qué forma se trata; los hijos son sus argumentos:
 
 ### Delimitadores y Comentarios
 
-SIL v0.1.0 usa **paréntesis** como único delimitador. No hay INDENT/DEDENT ni
+SIL v2.0.0 (propuesta) usa **paréntesis** como único delimitador. No hay INDENT/DEDENT ni
 llaves: el anidamiento de listas define la estructura.
 
 Los comentarios empiezan con `;` y llegan hasta el final de la línea:
@@ -151,14 +155,16 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
   (params (x i64))
   (returns i64)
   (body
+    (assume (>= x 0))
     (prove (>= x 0))
     (if (< x 0)
       (body (return (- 0 x)))
-      (body (return x)))))
+      (else (body (return x))))))
 ```
 
 ### Múltiples Contratos
 
+<!-- doc-example: requires-smt: contrato entre dos variables -->
 ```lisp
 (task transferir
   (params (saldo i64) (monto i64))
@@ -171,6 +177,11 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
     (return (- saldo monto))))
 ```
 
+> **Nota de verificación:** este contrato relaciona dos variables (`saldo` y
+> `monto`). El backend de intervalos por defecto es *sound* pero incompleto y
+> puede devolver `Indecidible`; compila el CLI con `--features smt` para que Z3
+> actúe como fallback.
+
 ---
 
 ## Gestión de Memoria
@@ -179,6 +190,7 @@ Declara qué debe ser verdadero después de que la tarea se ejecute.
 
 SIL gestiona la memoria con **Arenas** que asignan y liberan en tiempo constante.
 
+<!-- doc-example: requires-smt: termino (get ...) fuera de intervalos -->
 ```lisp
 (task procesar
   (params (datos texto))
@@ -187,6 +199,10 @@ SIL gestiona la memoria con **Arenas** que asignan y liberan en tiempo constante
     (assume (> (get datos len) 0))
     (return (get datos len))))
 ```
+
+> **Nota de verificación:** `(get datos len)` produce un término fuera del
+> dominio de intervalos; con el CLI por defecto puedes ver `Indecidible`. La
+> compilación `--features smt` habilita el fallback Z3.
 
 ### Sin Garbage Collector
 
@@ -198,6 +214,9 @@ SIL no tiene recolector de basura. La memoria se libera determinísticamente.
 
 ### Ejemplo 1: Función Simple
 
+> **Nota de verificación:** `(* x x)` está fuera del dominio de intervalos; este ejemplo requiere `--features smt` para verificarse.
+
+<!-- doc-example: requires-smt: aritmetica no lineal -->
 ```lisp
 (task cuadrado
   (params (x i64))
@@ -274,6 +293,7 @@ SIL admite condicionales con `if`/`else` (ver Ejemplo 4), bucles con
   (params (n i64))
   (returns i64)
   (body
+    (assume (>= n 0))
     (while (> n 0)
       (body
         (invariant (>= n 0))

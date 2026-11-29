@@ -1,6 +1,6 @@
 # SIL - Semantic Intention Language
 
-**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (23 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`) ✅ | CI: **build+test pasa en ubuntu/macOS/windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM y migración = declaradas en AST, sin runtime**
+**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (23 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in) ✅ | CI: **build+test pasa en ubuntu/macOS/windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM y migración = declaradas en AST, sin runtime**
 
 Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiempo de compilación. Elimina corrupción de memoria, desbordamientos de búfer, condiciones de carrera y comportamientos no definidos directamente durante la fase de compilación.
 
@@ -14,7 +14,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
-| **Próximo hito** | Codegen de servicios/red; decidir LLVM (job de CI o experimental); validar eBPF con libbpf 1.x |
+| **Próximo hito** | Release `v2.0.0` (propuesta): corregir los gates `cargo audit`/`cargo deny` y publicar desde `main` verde |
 
 ---
 
@@ -47,7 +47,10 @@ Estado, hallazgos y hoja de ruta: [`docs/AUDITORIA.md`](docs/AUDITORIA.md).
 ## Instalación
 
 ```bash
-# o: cargo build --release -p silc-cli
+git clone https://github.com/DevPlusBTC/sil.git
+cd sil/silc-core
+cargo build --release -p silc-cli
+# Binario: silc-core/target/release/silc (silc.exe en Windows)
 ```
 
 Las librerías `silc-frontend`, `silc-causal-ir`, `silc-backend` y `silc-runtime`
@@ -57,23 +60,24 @@ sí están publicadas en crates.io.
 
 ```bash
 # Verificar un archivo SIL
-silc check mi_servicio.sil
+silc check mi_servicio.sexp
 
 # Compilar a C99
-silc build mi_servicio.sil --target c99 -o mi_servicio.c
+silc build mi_servicio.sexp --target c99 -o mi_servicio.c
 
 # Compilar a WASM
-silc build mi_servicio.sil --target wasm -o mi_servicio.wasm
+silc build mi_servicio.sexp --target wasm -o mi_servicio.wasm
 
 # Emitir script SMT-LIB2
-silc emit-smt mi_servicio.sil
+silc emit-smt mi_servicio.sexp
 
 # Emitir código Rust legible para auditoría humana
-silc emit-rust mi_servicio.sil -o mi_servicio.rs
+silc emit-rust mi_servicio.sexp -o mi_servicio.rs
 ```
 
 ## Ejemplo SIL
 
+<!-- doc-example: requires-smt: contrato entre dos variables -->
 ```lisp
 (task procesar_pago
   (params (monto i64) (saldo i64))
@@ -104,8 +108,8 @@ cargo test --workspace
 ```
 silc-core/
 ├── silc-frontend/     # S-exp Reader + AST Builder  ✅
-├── silc-causal-ir/    # Causal-IR + SMT (Intervalos; Z3 por defecto)  ✅
-├── silc-backend/      # Codegen C99, WASM; LLVM con feature `llvm` (sin validar en CI)  ✅
+├── silc-causal-ir/    # Causal-IR + SMT (Intervalos; Z3 opt-in (`--features smt`))  ✅
+├── silc-backend/      # Codegen C99, WASM; LLVM con feature `llvm` (validado en el job `llvm-test` de CI Heavy)  ✅
 ├── silc-runtime/      # Arenas O(1) + ciclos, Capacidades HMAC + TPM 2.0 + Scheduler Fibras + Canales  ✅
 ├── silc-cli/          # CLI + servidor LSP (`silc lsp`, JSON-RPC sobre stdio)  ✅
 ├── silc-contracts/    # Contratos compartidos  ✅
@@ -122,7 +126,7 @@ docs/                  # Documentación técnica
 | Crate | Versión | Estado |
 |-------|---------|--------|
 | `silc-frontend` | 0.1.0 | ✅ S-exp Reader, AST Builder |
-| `silc-causal-ir` | 0.1.0 | ✅ Causal-IR, SMT (Intervalos; Z3 por defecto) |
+| `silc-causal-ir` | 0.1.0 | ✅ Causal-IR, SMT (Intervalos; Z3 opt-in (`--features smt`)) |
 | `silc-backend` | 0.1.0 | ✅ Codegen C99, WASM |
 | `silc-runtime` | 0.1.0 | ✅ Arenas O(1), Capacidades HMAC, TPM 2.0, Scheduler Fibras, Canales |
 | `silc-cli` | 0.1.0 | ✅ CLI |

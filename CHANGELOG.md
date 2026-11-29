@@ -1,6 +1,15 @@
 # Changelog
 
+> **Versión propuesta:** `v2.0.0` (rompimiento de sintaxis: CNL → S-exp). Gates `cargo audit` y `cargo deny` corregidos; queda la decisión de versión y taggear desde `main` verde.
+
 ## Unreleased
+
+### Cambiado — migración S-exp (PR #1-#3)
+- **Frontend**: eliminados `lexer.rs` y `parser.rs` de CNL; Reader S-exp + AST Builder normativo en [`docs/SPEC-v2.md`](docs/SPEC-v2.md) (23 formas, 10 BinOp, 13 TipoDato). Los 14 ejemplos migran a `examples/sexp/`; quedan 0 archivos `.sil`.
+- **Verificación**: `check_verifica_let` se extirpó porque dependía de Z3; se sustituyó por un test de IR que comprueba que `let` define un `ValueId` y que `prove` lo referencia, con prueba RED verificada.
+- **SMT**: la CLI usa Z3 como fallback cuando los intervalos devuelven `Indecidible`; `z3` queda fijado en `=0.25.0` con `gh-release`/Z3 4.13.0 (cierra `RUSTSEC-2026-0295` y los advisories de `zip` heredados).
+- **Documentación**: `ARCHITECTURE.md`, `docs/CAPABILITIES.md`, cuatro ADR y `scripts/check_doc_examples.py`; los ejemplos ejecutables de la docu se validan en CI.
+- **CI Heavy**: 4 jobs verdes (smt, fuzz, reproducible, llvm); LLVM 17 con `libpolly-17-dev` y correcciones de `inkwell 0.4` en el backend.
 
 ### Corregido — runtime C (auditoría 2026-10-30, ver `docs/AUDITORIA.md`)
 - **Canales**: `sil_channel_enviar` hacía SEGV en el primer envío. El macro
@@ -183,6 +192,8 @@ definir tarea sumar(a: Entero64, b: Entero64) -> Entero64:
     demostrar a + b > 0
     retornar a + b
 ```
+
+> Ejemplo CNL histórico del estado auditado; la sintaxis vigente es S-exp (`docs/SPEC-v2.md`).
 
 ```bash
 silc check hola.sil

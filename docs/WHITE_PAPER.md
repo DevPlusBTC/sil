@@ -1,8 +1,8 @@
 # Whitepaper: Especificación Técnica Formal del Lenguaje de Intención Semántica (SIL)
 
-**Versión de Especificación:** 0.1.0-ALPHA
+**Versión de Especificación:** 2.0.0 (propuesta; pendiente de tag)
 **Clasificación de Seguridad:** **EN DESARROLLO** — Grado Militar (EAL7/DO-178C/ASIL-D) = **OBJETIVOS** 🎯
-| **Estado Real:** **Fase 0 (Semilla)** — Frontend + IR + Intervalos + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, activa por defecto en el CLI) = ✅ Listo para probar | CI verde en los 3 OS (build, test, clippy, fmt, smt, fuzz, reproducibilidad) | **LLVM = operativo ✅ (control de flujo + phi nodes + ADTs; job CI Ubuntu 22.04 + LLVM 17)** | eBPF = operativo en Linux con libbpf ≥ 1.0 (`SIL_EBPF=1`); stubs en modo default; io_uring opt-in (`SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | NVM = funcional ✅
+| **Estado Real:** **Fase 0 (Semilla)** — Frontend + IR + Intervalos + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in en el CLI) = ✅ Listo para probar | CI verde en los 3 OS (build, test, clippy, fmt, smt, fuzz, reproducibilidad) | **LLVM = operativo ✅ (control de flujo + phi nodes + ADTs; job CI Ubuntu 22.04 + LLVM 17)** | eBPF = operativo en Linux con libbpf ≥ 1.0 (`SIL_EBPF=1`); stubs en modo default; io_uring opt-in (`SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | NVM = funcional ✅
 
 ---
 
@@ -13,7 +13,7 @@
 | **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 23 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
 | **Causal-IR** (SSA + SMT) | Listo para probar | 31/31 ✅ | SSA, invariantes, definiciones `let`, lowering |
 | **SMT Intervalos (Rust)** | Listo para probar | 21/21 ✅ | Sound/incompleto, cache SHA3-512 |
-| **SMT Z3 Backend** | Listo para probar | 10/10 ✅ | `vendored`, feature `smt` (activa por defecto en el CLI) |
+| **SMT Z3 Backend** | Listo para probar | 10/10 ✅ | `gh-release` (Z3 4.13.0), feature `smt` opt-in en el CLI |
 | **Backend C99** | Listo para probar | 23/23 ✅ | Emite C99; los tests lo compilan con `gcc`/`clang -std=c99 -Wall -Wextra -Werror` en Linux y macOS (en Windows esos tests se saltan: no hay gcc) |
 | **Backend WASM** | Listo para probar | 13/13 ✅ | WASI imports, binario válido |
 | **Backend LLVM** | Operativo ✅ (control de flujo + phi nodes + ADTs) | 0/0 | Feature `llvm`; job `llvm-test` en CI Ubuntu 22.04 + LLVM 17 |
@@ -60,7 +60,7 @@ El **Lenguaje de Intención Semántica (SIL)** es un lenguaje de programación d
 
 ## 2. Gramática Formal (S-expressions) y Sintaxis
 
-SIL v0.1.0 usa **S-expressions mínimas** como sintaxis de superficie. El lector
+SIL v2.0.0 (propuesta) usa **S-expressions mínimas** como sintaxis de superficie. El lector
 (`silc-frontend/src/reader.rs`) produce átomos, textos y listas; el constructor
 (`silc-frontend/src/a_ast.rs`) les da significado. No existe INDENT/DEDENT, no
 hay precedencia de operadores, no hay keywords reservadas fuera de posición de
@@ -492,8 +492,8 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 |- Validación del backend LLVM en CI ✅ (job `llvm-test` Ubuntu 22.04 + LLVM 17)
 |- Certificaciones militares (objetivos de diseño)
 
-**Siguiente paso realista:** codegen de servicios/red y NVM.
+**Siguiente paso realista:** cerrar los gates de auditoría de dependencias (`cargo audit` y `cargo deny`, hoy en rojo) y publicar `v2.0.0` desde `main` verde.
 
 ---
 
-*Documento actualizado para reflejar estado real de implementación SIL v1.0.0-PROD*
+*Documento actualizado para reflejar estado real de implementación SIL v2.0.0 (propuesta, pendiente de tag)*

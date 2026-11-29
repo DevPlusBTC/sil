@@ -1,5 +1,7 @@
 # Auditoría técnica SIL — 2026-10-30
 
+> **Documento histórico.** Refleja el estado del commit `687fb36` y de un entorno sin toolchain Rust (los apartados de Rust son nivel V2) con 31 tests Python. Ese estado **ya no es el actual**: hoy hay cargo disponible, 0 tests Python, frontend S-exp y CI Heavy con 4 jobs. Los hallazgos corregidos están en `CHANGELOG.md`; para el estado vigente usa `README.md`, `docs/SPEC-v2.md` y `docs/WHITE_PAPER.md`. No se extirpa porque conserva la evidencia reproducible de los defectos cerrados.
+
 **Base auditada:** `687fb361d8fe6602354d1f8f383ed1d0ad06241d` (rama `main`)
 **Alcance:** los 109 ficheros del repositorio (Rust ≈ 15 k LOC, C ≈ 1,5 k LOC, Python ≈ 1,7 k LOC, docs, CI).
 **Método:** lectura del código + ejecución real de todo lo ejecutable en este entorno (Python, C con gcc/ASan/UBSan/TSan) + verificación estática de Rust con `tree-sitter`. Cada afirmación de este documento tiene un comando reproducible o una referencia `archivo:línea` de la base auditada (`git show <base>:<archivo>`).
