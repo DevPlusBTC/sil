@@ -14,7 +14,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
-| **Próximo hito** | `R-01`: job de CI que compile **y ejecute** el C emitido comparando `stdout` (hoja de ruta en `docs/AUDITORIA.md` §7) |
+| **Próximo hito** | `R-05`/`R-04`: `validar cap` debe verificar recurso+permiso y cortar la ejecución (hoja de ruta en `docs/AUDITORIA.md` §7) |
 
 ---
 
