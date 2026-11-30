@@ -211,7 +211,7 @@ Ninguna de estas brechas se puede cerrar «de una vez»: cada una necesita dise�
 - [x] Corregidos los 3 defectos de C-08 y el consumo de arena en ficheros vacíos.
 
 ### P0 — siguiente paso (1–2 días, requiere toolchain Rust)
-1. **R-01**: job de CI que compile **y ejecute** los `.c` de `examples/valid`, comparando `stdout`.
+1. [x] **R-01**: job de CI que compila **y ejecuta** el C emitido de `examples/sexp`, comparando `stdout` con `examples/sexp/expected/*.stdout` (`scripts/check_generated_c_examples.py`).
 2. **R-05/R-04**: `validar cap` debe cortar la ejecución y verificar recurso+permiso.
 3. Ejecutar la suite completa de Rust y confirmar que los cambios de `silc-runtime` (fuga de `Box`, comentarios) compilan y pasan.
 

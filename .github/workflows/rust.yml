@@ -211,6 +211,11 @@ jobs:
             fi
           done
 
+      - name: Compilar y ejecutar el C emitido (comparar stdout)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python3 scripts/check_generated_c_examples.py
+
       # Los ejemplos Z3 se validan en ci-heavy.yml (job smt-test): compilar
       # Z3 vendored aquí duplicaba ese trabajo y rompía el CI ligero.
 

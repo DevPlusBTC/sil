@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Agregado — R-01
+- **Verificación del C emitido**: `scripts/check_generated_c_examples.py` compila y **ejecuta** el C generado y compara `stdout` contra `examples/sexp/expected/*.stdout`. Se conecta al CI ligero. Prueba de regresión: cambiar el golden a `99` hace fallar el script con exit 1.
+
 ### Cambiado — migración S-exp (PR #1-#3)
 - **Frontend**: eliminados `lexer.rs` y `parser.rs` de CNL; Reader S-exp + AST Builder normativo en [`docs/SPEC-v2.md`](docs/SPEC-v2.md) (23 formas, 10 BinOp, 13 TipoDato). Los 14 ejemplos migran a `examples/sexp/`; quedan 0 archivos `.sil`.
 - **Verificación**: `check_verifica_let` se extirpó porque dependía de Z3; se sustituyó por un test de IR que comprueba que `let` define un `ValueId` y que `prove` lo referencia, con prueba RED verificada.

@@ -24,6 +24,7 @@ Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compi
 | Build reproducible | doble build + sha256 idéntico | job `reproducible build (2x sha256)` |
 | Fuzz de roundtrip | targets `cargo fuzz` con ASan | job `fuzz` de `ci-heavy.yml` |
 | Ejemplos de la documentación | `silc check` sobre bloques `lisp` no marcados | `scripts/check_doc_examples.py` |
+| C emitido ejecutado (R-01) | compilar y ejecutar `programa_confianza.sexp`, comparar `stdout=42` | `python3 scripts/check_generated_c_examples.py` |
 
 **No declaradas ✅ sin evidencia vigente:** codegen de ADTs (`estructura`/`variante`/`modelo`), codegen completo de servicios/red y eventos, NVM lazy on-read, backend SPIR-V/GPU y certificaciones EAL7/DO-178C/ASIL-D (objetivos, no implementación). Si un commit histórico parece contradecir esto, prevalece el test ejecutable de la tabla.
 
