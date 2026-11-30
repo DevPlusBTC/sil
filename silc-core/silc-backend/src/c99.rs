@@ -12,7 +12,7 @@
 //! - Arenas: cada tarea recibe `SilArena* __arena`; asignaciones vía bump alloc.
 
 use silc_causal_ir::nodes::{
-    Bloque, Constante, OpArit, OpCmp, Operacion, ProgramaIR, SilType, TareaIR, Terminador,
+    Bloque, Constante, OpArit, OpCmp, Operacion, Permiso, ProgramaIR, SilType, TareaIR, Terminador,
     TipoDefinicion, TipoDefinido, ValueId,
 };
 use silc_contracts::*;
@@ -1148,6 +1148,27 @@ fn blk_indice(tarea: &TareaIR, objetivo: silc_causal_ir::nodes::BlockId) -> usiz
         .unwrap_or(0)
 }
 
+fn permiso_bits(p: Permiso) -> u32 {
+    match p {
+        Permiso::LecturaArchivo => 0x01,
+        Permiso::EscrituraArchivo => 0x02,
+        Permiso::Red => 0x04,
+        Permiso::Ejecucion => 0x08,
+    }
+}
+
+fn retorno_error(tarea: &TareaIR) -> &'static str {
+    match tarea.retorno {
+        SilType::Void => "return;",
+        SilType::Booleano => "return 0;",
+        SilType::Texto => "return (SilTexto_){\"\",0};",
+        SilType::CapacidadHardware => "return (SilCap_){0};",
+        // Los tipos compuestos se rechazan antes de emitir; este brazo es solo
+        // para que la emisión nunca quede sin retorno en una ruta de error.
+        _ => "return -1;",
+    }
+}
+
 fn nombre_val(e: &Emisor, mapa_params: &HashMap<ValueId, String>, v: ValueId) -> String {
     if let Some(n) = mapa_params.get(&v) {
         return n.clone();
@@ -1250,12 +1271,7 @@ fn emitir_instr(
         Operacion::SolicitarCapacidad { req } => {
             if let Some(v) = ins.resultado {
                 let n = nombre_val(e, mapa_params, v);
-                let perm: u32 = match req.permiso {
-                    silc_causal_ir::nodes::Permiso::LecturaArchivo => 0x01,
-                    silc_causal_ir::nodes::Permiso::EscrituraArchivo => 0x02,
-                    silc_causal_ir::nodes::Permiso::Red => 0x04,
-                    silc_causal_ir::nodes::Permiso::Ejecucion => 0x08,
-                };
+                let perm = permiso_bits(req.permiso);
                 let rec = req.recurso.clone().unwrap_or_default();
                 writeln!(
                     cuerpo,
@@ -1267,10 +1283,43 @@ fn emitir_instr(
             }
         }
         Operacion::ValidarCapacidad { token } => {
+            let req = tarea
+                .bloques
+                .values()
+                .flat_map(|b| &b.instrs)
+                .find_map(|i| match (&i.op, i.resultado) {
+                    (Operacion::SolicitarCapacidad { req }, Some(v)) if v == *token => Some(req),
+                    _ => None,
+                });
+            let (recurso, permiso) = match req {
+                Some(r) => (
+                    r.recurso.clone().unwrap_or_default(),
+                    permiso_bits(r.permiso),
+                ),
+                None => (String::new(), 0),
+            };
+            let t = nombre_val(e, mapa_params, *token);
+            let cortar = retorno_error(tarea);
             if let Some(v) = ins.resultado {
                 let n = nombre_val(e, mapa_params, v);
-                let t = nombre_val(e, mapa_params, *token);
-                writeln!(cuerpo, "    {n} = sil_cap_validar_(&{t}, 0, 0);").unwrap();
+                writeln!(
+                    cuerpo,
+                    "    {n} = sil_cap_validar_(&{t}, \"{}\", {permiso}u);",
+                    esc(&recurso)
+                )
+                .unwrap();
+                writeln!(
+                    cuerpo,
+                    "    if (!{n}) {{ fprintf(stderr, \"SIL: capacidad invalida\\n\"); {cortar} }}"
+                )
+                .unwrap();
+            } else {
+                writeln!(
+                    cuerpo,
+                    "    if (!sil_cap_validar_(&{t}, \"{}\", {permiso}u)) {{ fprintf(stderr, \"SIL: capacidad invalida\\n\"); {cortar} }}",
+                    esc(&recurso)
+                )
+                .unwrap();
             }
         }
         Operacion::InvocarIO {
@@ -1629,6 +1678,28 @@ mod tests {
         );
         assert!(c.contains("sil_cap_validar_(&"), "sin validar:\n{c}");
         assert!(c.contains("sil_hmac_"), "sin runtime HMAC embebido");
+    }
+
+    #[test]
+    fn validar_cap_usa_recurso_y_permiso_y_corta() {
+        let ir = ir_de(
+            "(task f
+  (params)
+  (returns booleano)
+  (body
+    (request lectura_archivo \"/tmp/x\" (as cap))
+    (validate cap)
+    (return verdadero)))",
+        );
+        let c = emitir(&ir).unwrap();
+        assert!(
+            c.contains("v1 = sil_cap_validar_(&v0, \"/tmp/x\", 1u);"),
+            "recurso/permiso no emitidos:\n{c}"
+        );
+        assert!(
+            c.contains("if (!v1) { fprintf(stderr, \"SIL: capacidad invalida\\n\"); return 0; }"),
+            "validación inválida no corta la ejecución:\n{c}"
+        );
     }
 
     #[test]

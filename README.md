@@ -8,13 +8,13 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 
 | Métrica | Valor |
 |---------|-------|
-| **Tests Rust** | **182/182 ✅** |
+| **Tests Rust** | **183/183 ✅** |
 | **Tests Python** | **0/0 ✅** |
 | **Tests C (runtime)** | **52 casos / 318 comprobaciones ✅** |
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
-| **Próximo hito** | `R-05`/`R-04`: `validar cap` debe verificar recurso+permiso y cortar la ejecución (hoja de ruta en `docs/AUDITORIA.md` §7) |
+| **Próximo hito** | `R-02`: operación `CerrarCanal` y reciclaje del pool (aceptación: 1.000 canales en bucle), en `docs/AUDITORIA.md` §7 |
 
 ---
 

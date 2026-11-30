@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Corregido — R-04/R-05
+- **`validar cap`**: el C emitido pasa ahora el recurso y el permiso de la solicitud a `sil_cap_validar_`, en vez de `(0, 0)`, y corta la ejecución cuando la validación falla. Prueba de regresión: `validar_cap_usa_recurso_y_permiso_y_corta` falla antes del cambio. Como consecuencia, `programa_confianza` sin `SIL_CAP_KEY` imprime `-1` (fallo cerrado) en vez de `42`.
+
 ### Agregado — R-01
 - **Verificación del C emitido**: `scripts/check_generated_c_examples.py` compila y **ejecuta** el C generado y compara `stdout` contra `examples/sexp/expected/*.stdout`. Se conecta al CI ligero. Prueba de regresión: cambiar el golden a `99` hace fallar el script con exit 1.
 
