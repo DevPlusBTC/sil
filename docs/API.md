@@ -13,7 +13,7 @@ silc [--smt-timeout <ms>] [-v] <comando>
 
 | Comando | Descripción |
 |---------|-------------|
-| `silc check <archivos...>` | Lexer + parser + lowering + verificación de contratos. Exit 0 si todo es válido. |
+| `silc check <archivos...> [--json]` | S-exp reader + parser + lowering + verificación de contratos. Exit 0 si todo es válido. `--json`: salida machine-readable por archivo `{"ok", "file", "error"}`. |
 | `silc build <archivos...> [--target c99\|wasm] [-o <salida>] [--cc]` | Genera C99 (por defecto) o WASM. Con `--cc` compila el C con `cc`/`gcc`/`clang`. |
 | `silc emit-smt <archivos...>` | Imprime el script SMT-LIB2 de las tareas. |
 | `silc emit-rust <archivo> [-o <salida>]` | Emite código Rust legible para auditoría humana (no para producción). |

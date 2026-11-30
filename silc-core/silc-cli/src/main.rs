@@ -51,6 +51,9 @@ enum Comando {
     Check {
         #[arg(required = true)]
         archivos: Vec<PathBuf>,
+        /// Salida JSON machine-readable (ok/file/error) en vez de texto
+        #[arg(long)]
+        json: bool,
     },
     /// Emite SMT-LIB2 para inspección manual (debug/auditoría).
     EmitSmt {
@@ -430,10 +433,34 @@ fn main() -> Result<()> {
                 info!("✅ {} → {}", archivos[0].display(), out.display());
             }
         }
-        Comando::Check { archivos } => {
+        Comando::Check { archivos, json } => {
             for path in &archivos {
-                compilar_archivo(path, cli.smt_timeout)?;
-                info!("✅ {}: verificado", path.display());
+                if json {
+                    match compilar_archivo(path, cli.smt_timeout) {
+                        Ok(_) => println!(
+                            "{}",
+                            serde_json::json!({
+                                "ok": true,
+                                "file": path.display().to_string(),
+                                "error": null
+                            })
+                        ),
+                        Err(e) => {
+                            println!(
+                                "{}",
+                                serde_json::json!({
+                                    "ok": false,
+                                    "file": path.display().to_string(),
+                                    "error": e.to_string()
+                                })
+                            );
+                            std::process::exit(1);
+                        }
+                    }
+                } else {
+                    compilar_archivo(path, cli.smt_timeout)?;
+                    info!("✅ {}: verificado", path.display());
+                }
             }
         }
         Comando::EmitSmt { archivos } => {
