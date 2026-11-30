@@ -1268,6 +1268,10 @@ fn emitir_instr(
                 writeln!(cuerpo, "    {n} = sil_canal_crear_({capacidad}ul);").unwrap();
             }
         }
+        Operacion::CerrarCanal { canal } => {
+            let c = nombre_val(e, mapa_params, *canal);
+            writeln!(cuerpo, "    sil_canal_destruir_({c});").unwrap();
+        }
         Operacion::SolicitarCapacidad { req } => {
             if let Some(v) = ins.resultado {
                 let n = nombre_val(e, mapa_params, v);
@@ -1718,6 +1722,45 @@ mod tests {
         assert!(c.contains("sil_canal_crear_(8"), "sin crear:\n{c}");
         assert!(c.contains("sil_canal_enviar_("), "sin enviar:\n{c}");
         assert!(c.contains("sil_canal_recibir_("), "sin recibir:\n{c}");
+    }
+
+    #[test]
+    fn cerrar_canal_emite_destruir() {
+        let ir = ir_de(
+            "(task f
+  (params)
+  (returns i64)
+  (body
+    (chan c (capacity 8))
+    (close-chan c)
+    (return 0)))",
+        );
+        let c = emitir(&ir).unwrap();
+        assert!(c.contains("sil_canal_crear_(8"), "sin crear:\n{c}");
+        assert!(c.contains("sil_canal_destruir_("), "sin cerrar canal:\n{c}");
+    }
+
+    #[test]
+    fn mil_canales_se_cierran() {
+        let mut src = "(task f\n  (params)\n  (returns i64)\n  (body".to_string();
+        for i in 0..1000 {
+            src.push_str(&format!(
+                "\n    (chan c{i} (capacity 1))\n    (close-chan c{i})"
+            ));
+        }
+        src.push_str("\n    (return 0)))");
+        let ir = ir_de(&src);
+        let c = emitir(&ir).unwrap();
+        assert_eq!(
+            c.matches(" = sil_canal_crear_(").count(),
+            1000,
+            "canales creados"
+        );
+        assert_eq!(
+            c.matches("    sil_canal_destruir_(").count(),
+            1000,
+            "canales cerrados"
+        );
     }
 
     #[test]

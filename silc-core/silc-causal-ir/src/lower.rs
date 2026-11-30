@@ -679,6 +679,21 @@ fn bajar_sentencia(ctx: &mut Ctx, s: &A::Stmt) -> Result<(), ErrorBajada> {
             ctx.vars.insert(guardar_como.nombre.clone(), id);
             Ok(())
         }
+        A::Stmt::CerrarCanal { canal, .. } => {
+            let vid = *ctx.vars.get(&canal.nombre).ok_or_else(|| {
+                ErrorBajada::VariableNoDefinida(format!(
+                    "canal `{}` no definido (créalo con `chan ... como`)",
+                    canal.nombre
+                ))
+            })?;
+            ctx.emitir(InstrCausal {
+                resultado: None,
+                op: Operacion::CerrarCanal { canal: vid },
+                capacidad: None,
+                invariante: None,
+            });
+            Ok(())
+        }
         A::Stmt::OperarIO {
             operacion,
             ruta,

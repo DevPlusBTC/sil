@@ -523,6 +523,9 @@ fn stmt_a_sexp_source(stmt: &Stmt) -> String {
             }
             s
         }
+        Stmt::CerrarCanal { canal, .. } => {
+            format!("(close-chan {})", canal.nombre)
+        }
         Stmt::OperarIO {
             operacion,
             ruta,
@@ -909,6 +912,7 @@ fn stmt_well_formed(stmt: &Stmt) -> bool {
         Stmt::Mientras { .. } => true,
         Stmt::Para { .. } => true,
         Stmt::CrearCanal { guardar_como, .. } => !guardar_como.nombre.is_empty(),
+        Stmt::CerrarCanal { canal, .. } => !canal.nombre.is_empty(),
         Stmt::OperarIO {
             ruta,
             datos,

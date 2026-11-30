@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Agregado — R-02 `CerrarCanal`
+- **`(close-chan CANAL)`**: nueva forma S-exp + IR `Operacion::CerrarCanal`; el backend C99 emite `sil_canal_destruir_`, que libera la ranura para reciclaje. WASM es no-op documentado (el runtime host posee el pool). Pruebas: `cerrar_canal_emite_destruir` (RED/GREEN) y `mil_canales_se_cierran` (1.000 canales creados/cerrados). Sintaxis 23→24 formas.
+
 ### Agregado — `silc check --json`
 - Salida machine-readable por archivo: `{"ok": bool, "file": string, "error": string|null}`; en fallo sale con exit `1` sin mezclar texto humano en stdout. Pruebas RED/GREEN: `check_json_ok`, `check_json_failure`.
 

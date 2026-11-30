@@ -728,6 +728,13 @@ fn sentencia_de(s: &Sexp) -> Result<Stmt, ErrorFrontend> {
                 span,
             })
         }
+        "close-chan" => {
+            f.exacta(2)?;
+            Ok(Stmt::CerrarCanal {
+                canal: ident_de(&f.items[1])?,
+                span,
+            })
+        }
         "spawn" => {
             f.exacta(2)?;
             Ok(Stmt::GenerarFibra {

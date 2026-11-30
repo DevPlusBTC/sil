@@ -10,7 +10,7 @@
 
 | Componente | Estado | Tests | Notas |
 |------------|--------|-------|-------|
-| **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 23 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
+| **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 24 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
 | **Causal-IR** (SSA + SMT) | Listo para probar | 31/31 ✅ | SSA, invariantes, definiciones `let`, lowering |
 | **SMT Intervalos (Rust)** | Listo para probar | 21/21 ✅ | Sound/incompleto, cache SHA3-512 |
 | **SMT Z3 Backend** | Listo para probar | 10/10 ✅ | `gh-release` (Z3 4.13.0), feature `smt` opt-in en el CLI |
@@ -34,7 +34,7 @@
 
 | Métrica | Valor |
 |---------|-------|
-| **Tests Totales** | **185/185 Rust + 0 Python + 52 C ✅** |
+| **Tests Totales** | **187/187 Rust + 0 Python + 52 C ✅** |
 | **Crates** | 7/7 compilan |
 | **Líneas de código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** — Frontend (todas las declaraciones del EBNF) + IR + Intervalos + C99/WASM + Capacidades HMAC + TPM 2.0 + Fibras + Canales + E/S Async ✅ |
@@ -476,7 +476,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 - Backend C99 validado: los tests compilan el C emitido con `gcc`/`clang -Wall -Wextra -Werror` en Linux y macOS
 - Backend WASM binario válido con WASI
 - CLI completo (`build`, `check`, `emit-smt`, `emit-rust`, `run`, `lsp`)
-- 185 tests Rust + 0 Python + 52 casos C (318 comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)
+- 187 tests Rust + 0 Python + 52 casos C (318 comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)
 - Capacidades Zero-Trust con firma HMAC-SHA256
 - TPM 2.0: tipos y framework, sólo Windows (sin pruebas en hardware)
 - Scheduler de fibras cooperativas (Win32 Fibers / ucontext)

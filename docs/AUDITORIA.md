@@ -216,7 +216,7 @@ Ninguna de estas brechas se puede cerrar «de una vez»: cada una necesita dise�
 3. Ejecutar la suite completa de Rust y confirmar que los cambios de `silc-runtime` (fuga de `Box`, comentarios) compilan y pasan.
 
 ### P1 — completar el lenguaje (2–3 semanas)
-4. **R-02**: operación `CerrarCanal` + reciclaje de pool (aceptación: 1.000 canales en bucle).
+4. [x] **R-02**: `(close-chan CANAL)` + IR `CerrarCanal`; el C99 emite `sil_canal_destruir_` y recicla la ranura. Aceptación: `mil_canales_se_cierran` (1.000 canales creados/cerrados); el runtime C ya tiene test de reciclaje. WASM no-op documentado.
 5. **R-03**: decisión explícita sobre fibras en el C emitido (implementar ucontext/Fibers con shim, o renombrar la semántica a «tareas secuenciales»).
 6. **ADTs**: lowering `estructura`/`variante` → struct + union etiquetada, con pattern matching ya parseado.
 7. **R-06**: ejecutar WASM en Node en CI (Node ya está en el runner).

@@ -14,6 +14,7 @@ Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compi
 | Backend WASM (incl. `mientras`) | `wasm::tests::mientras_bloque_valido`, `si_bloque_valido` | `cargo test -p silc-backend --locked` |
 | Backend LLVM | `emit_llvm_simple_task` (Linux, LLVM 17) | job `llvm-test` de `ci-heavy.yml` |
 | Runtime C: arenas/canales/fibras | 52 casos C (ASan/UBSan/TSan) | `scripts/run_c_tests.sh` |
+| `CerrarCanal` (R-02) | `cerrar_canal_emite_destruir`, `mil_canales_se_cierran` (1.000 canales), runtime C recycling test | `cargo test -p silc-backend --locked`; `scripts/run_c_tests.sh` |
 | Capacidades HMAC | `tests_capacidad::*` | `cargo test -p silc-runtime --locked` |
 | Contratos Rust (require/ensure/invariant) | `tests::test_require_*`, `test_invariant_*` | `cargo test -p silc-runtime --locked` |
 | NVM y CRC64/HMAC | `tests_nvm::*` | `cargo test -p silc-runtime --locked` |
