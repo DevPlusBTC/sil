@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Agregado — `silc check --json`
+- Salida machine-readable por archivo: `{"ok": bool, "file": string, "error": string|null}`; en fallo sale con exit `1` sin mezclar texto humano en stdout. Pruebas RED/GREEN: `check_json_ok`, `check_json_failure`.
+
 ### Corregido — R-04/R-05
 - **`validar cap`**: el C emitido pasa ahora el recurso y el permiso de la solicitud a `sil_cap_validar_`, en vez de `(0, 0)`, y corta la ejecución cuando la validación falla. Prueba de regresión: `validar_cap_usa_recurso_y_permiso_y_corta` falla antes del cambio. Como consecuencia, `programa_confianza` sin `SIL_CAP_KEY` imprime `-1` (fallo cerrado) en vez de `42`.
 

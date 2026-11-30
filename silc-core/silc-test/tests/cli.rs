@@ -29,6 +29,29 @@ fn check_ok() {
 }
 
 #[test]
+fn check_json_ok() {
+    let f = ejemplo("ok", "(task f (params) (returns i64) (body (return 1)))");
+    Command::cargo_bin("silc")
+        .unwrap()
+        .args(["check", "--json", f.path().to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"ok\":true"));
+}
+
+#[test]
+fn check_json_failure() {
+    let f = ejemplo("syn", "(task f (params) (body (return @)))");
+    Command::cargo_bin("silc")
+        .unwrap()
+        .args(["check", "--json", f.path().to_str().unwrap()])
+        .assert()
+        .failure()
+        .stdout(predicate::str::contains("\"ok\":false"))
+        .stderr(predicate::str::is_empty());
+}
+
+#[test]
 fn check_falla_smt() {
     let f = ejemplo(
         "bad",

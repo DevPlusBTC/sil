@@ -19,7 +19,7 @@ Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compi
 | NVM y CRC64/HMAC | `tests_nvm::*` | `cargo test -p silc-runtime --locked` |
 | eBPF (stubs, opt-in) | `tests_ebpf_stubs::*`; hardware no verificado | `cargo test -p silc-runtime --locked` |
 | TPM 2.0 (solo Windows) | `m34_tpm2` tests | `cargo test -p silc-runtime --locked` en Windows |
-| CLI check/build/emit | `tests::check_ok`, `build_c99_genera_archivo`, `emit_smt_muestra_script` | `cargo test -p silc-cli --locked` |
+| CLI check/build/emit | `tests::check_ok`, `build_c99_genera_archivo`, `emit_smt_muestra_script`, `check_json_ok`, `check_json_failure` | `cargo test -p silc-cli --locked` |
 | Servidor LSP | `lsp::tests::*` (18 tests) | `cargo test -p silc-cli --locked` |
 | Build reproducible | doble build + sha256 idéntico | job `reproducible build (2x sha256)` |
 | Fuzz de roundtrip | targets `cargo fuzz` con ASan | job `fuzz` de `ci-heavy.yml` |
