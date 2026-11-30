@@ -122,6 +122,7 @@ fn detectar_uso(tarea: &TareaIR) -> UsoHost {
                     u.cap_validar = true;
                 }
                 Operacion::CrearCanal { .. }
+                | Operacion::CerrarCanal { .. }
                 | Operacion::EnviarCanal { .. }
                 | Operacion::RecibirCanal { .. } => {
                     u.canal = true;
@@ -1387,6 +1388,9 @@ fn emitir_instr(
             f.instruction(&I::Call(h));
             f.instruction(&I::Drop);
         }
+        // WASM: el runtime host posee el pool; no hay import `sil_canal_destruir`.
+        // Se mantiene no-op honesto; la verificación del reciclaje es C99.
+        Operacion::CerrarCanal { .. } => {}
         Operacion::RecibirCanal { canal } => {
             if let Some(v) = ins.resultado {
                 let c = src(*canal)?;

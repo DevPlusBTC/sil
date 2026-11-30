@@ -315,6 +315,7 @@ aparece, es **el último hijo** del `body`; en cualquier otra posición →
 | 21 | `OperarIO` `EscribirArchivo` | `(io-write EXPR "RUTA" CAP)` | 4 |
 | 22 | `OperarIO` `EnviarRed` | `(io-send EXPR "DESTINO" CAP)` | 4 |
 | 23 | `OperarIO` `RecibirRed` | `(io-recv "DESTINO" CAP NOMBRE)` | 4 |
+| 24 | `CerrarCanal` | `(close-chan CANAL)` | 2 |
 
 Detalles normativos:
 

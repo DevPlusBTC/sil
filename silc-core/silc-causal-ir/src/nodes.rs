@@ -317,6 +317,10 @@ pub enum Operacion {
     CrearCanal {
         capacidad: u64,
     },
+    /// Cierra un canal y libera su ranura del pool.
+    CerrarCanal {
+        canal: ValueId,
+    },
     EnviarCanal {
         canal: ValueId,
         valor: ValueId,
@@ -505,6 +509,9 @@ impl TareaIR {
                         continue;
                     }
                     Operacion::CrearCanal { .. } => {
+                        continue;
+                    }
+                    Operacion::CerrarCanal { .. } => {
                         continue;
                     }
                     Operacion::EnviarCanal { .. } => {

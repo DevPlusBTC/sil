@@ -154,6 +154,11 @@ pub enum Stmt {
         guardar_como: Ident,
         span: Span,
     },
+    /// `close-chan <canal>`: cerrar un canal y liberar su ranura.
+    CerrarCanal {
+        canal: Ident,
+        span: Span,
+    },
     /// leer archivo "<ruta>" con <cap> como <nombre>
     /// escribir <expr> en archivo "<ruta>" con <cap>
     OperarIO {
