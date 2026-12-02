@@ -205,9 +205,9 @@ jobs:
           done
 
           for f in _examples/*.c; do
-            gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
+            gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only -I../sil-rt/include "$f"
             if command -v clang >/dev/null 2>&1; then
-              clang -std=c99 -Wall -Wextra -Werror -fsyntax-only "$f"
+              clang -std=c99 -Wall -Wextra -Werror -fsyntax-only -I../sil-rt/include "$f"
             fi
           done
 

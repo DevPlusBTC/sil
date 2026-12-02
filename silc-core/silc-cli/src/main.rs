@@ -356,9 +356,12 @@ fn ejecutar_c99_binario(codigo: &str) -> Result<()> {
     std::fs::write(&path, codigo).into_diagnostic()?;
 
     let bin = path.with_extension("");
+    let sil_rt = concat!(env!("CARGO_MANIFEST_DIR"), "/../sil-rt");
     let out = std::process::Command::new("gcc")
         .args(["-std=c99", "-O2", "-o", &bin.to_string_lossy()])
         .arg(&path)
+        .arg(format!("{sil_rt}/src/fiber.c"))
+        .arg(format!("-I{sil_rt}/include"))
         .output()
         .into_diagnostic()
         .wrap_err("gcc falló")?;
