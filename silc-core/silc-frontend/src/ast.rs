@@ -154,6 +154,10 @@ pub enum Stmt {
         guardar_como: Ident,
         span: Span,
     },
+    /// `(yield)`: ceder el control al scheduler de fibras.
+    Yield {
+        span: Span,
+    },
     /// `close-chan <canal>`: cerrar un canal y liberar su ranura.
     CerrarCanal {
         canal: Ident,

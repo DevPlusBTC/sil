@@ -89,8 +89,17 @@ def main() -> int:
                 failures.append(f"{golden.stem}: silc build falló")
                 continue
 
+            sil_rt = ROOT / "silc-core" / "sil-rt"
             compiled = subprocess.run(
-                [compiler, *flags, str(c_file), "-o", str(exe)],
+                [
+                    compiler,
+                    *flags,
+                    str(c_file),
+                    str(sil_rt / "src" / "fiber.c"),
+                    "-I" + str(sil_rt / "include"),
+                    "-o",
+                    str(exe),
+                ],
                 capture_output=True,
                 text=True,
             )

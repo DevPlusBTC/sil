@@ -419,28 +419,9 @@ close(s);
 return rc < 0 ? -1 : (long long)rc;
 #endif
 }
-/* --- Scheduler cooperativo: cola de tareas (fn, ctx). Sin desalojo:
- * cada fibra corre hasta retornar; el planificador sigue en orden. --- */
-#define SIL_FIBRAS_MAX_ 64
-typedef void (*SilFibraFn_)(void*);
-typedef struct { SilFibraFn_ fn; void *ctx; int terminada; } SilFibra_;
-typedef struct { SilFibra_ fibras[SIL_FIBRAS_MAX_]; unsigned long n; } SilSched_;
-static int sil_sched_spawn_(SilSched_ *s, SilFibraFn_ fn, void *ctx) {
-if (!s || !fn || s->n >= SIL_FIBRAS_MAX_) return 0;
-s->fibras[s->n].fn = fn; s->fibras[s->n].ctx = ctx; s->fibras[s->n].terminada = 0;
-s->n++;
-return 1;
-}
-static void sil_sched_ejecutar_(SilSched_ *s) {
-unsigned long i; int alguna;
-if (!s) return;
-do {
-alguna = 0;
-for (i = 0; i < s->n; i++) {
-if (!s->fibras[i].terminada) { s->fibras[i].fn(s->fibras[i].ctx); s->fibras[i].terminada = 1; alguna = 1; }
-}
-} while (alguna);
-}
+/* --- Fibras reales: reutilizar sil-rt (ucontext/Win32 + yield + round-robin).
+ * Requiere enlazar sil-rt/src/fiber.c e incluir sil-rt/include. --- */
+#include "sil_fiber.h"
 /* --- E/S por capacidades. Lee verifica LEER+binding a ruta; escribe igual.
  * La memoria del contenido vive en la arena del programa (sin leaks). --- */
 #define SIL_PERM_LEER_ 0x01u
@@ -796,7 +777,7 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
 
     if con_main {
         out.push_str("static SilArena_ sil_arena_main_;\n");
-        out.push_str("static SilSched_ sil_sched_main_;\n");
+        out.push_str("SilScheduler *sil_sched_main_;\n");
     }
 
     // main siempre llama sil_servicio_init/fini; si no hay servicio de red,
@@ -928,7 +909,7 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
             }
         };
         out.push_str(&format!(
-            "\nint main(void) {{\nsil_arena_main_ = sil_arena_crear_(65536ul);\nsil_servicio_init();\n{llamada}\nsil_sched_ejecutar_(&sil_sched_main_);\nsil_servicio_fini();\nreturn 0;\n}}\n",
+            "\nint main(void) {{\nsil_arena_main_ = sil_arena_crear_(65536ul);\nsil_servicio_init();\nsil_sched_main_ = sil_sched_crear(1);\n{llamada}\nsil_sched_ejecutar(sil_sched_main_);\nsil_sched_destruir(sil_sched_main_);\nsil_servicio_fini();\nreturn 0;\n}}\n",
             llamada = llamada,
         ));
 
@@ -1268,6 +1249,9 @@ fn emitir_instr(
                 writeln!(cuerpo, "    {n} = sil_canal_crear_({capacidad}ul);").unwrap();
             }
         }
+        Operacion::Yield => {
+            writeln!(cuerpo, "    sil_fibra_yield();").unwrap();
+        }
         Operacion::CerrarCanal { canal } => {
             let c = nombre_val(e, mapa_params, *canal);
             writeln!(cuerpo, "    sil_canal_destruir_({c});").unwrap();
@@ -1400,7 +1384,7 @@ fn emitir_instr(
             let f = c_nombre_fn(nombre);
             writeln!(
                 cuerpo,
-                "    sil_sched_spawn_(&sil_sched_main_, sil_fibra_{f}, 0);"
+                "    sil_sched_spawn(sil_sched_main_, sil_fibra_{f}, 0);"
             )
             .unwrap();
         }
@@ -1539,8 +1523,10 @@ mod tests {
         let mut path = std::env::temp_dir();
         path.push(format!("sil_test_{}_{}.c", std::process::id(), n));
         std::fs::write(&path, codigo).map_err(|e| e.to_string())?;
+        let sil_rt_include = concat!(env!("CARGO_MANIFEST_DIR"), "/../sil-rt/include");
         let out = std::process::Command::new("gcc")
             .args(["-std=c99", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"])
+            .arg(format!("-I{sil_rt_include}"))
             .arg(&path)
             .output();
         let _ = std::fs::remove_file(&path);
@@ -1738,6 +1724,13 @@ mod tests {
         let c = emitir(&ir).unwrap();
         assert!(c.contains("sil_canal_crear_(8"), "sin crear:\n{c}");
         assert!(c.contains("sil_canal_destruir_("), "sin cerrar canal:\n{c}");
+    }
+
+    #[test]
+    fn yield_emite_sil_fibra_yield() {
+        let ir = ir_de("(task f (params) (returns i64) (body (yield) (return 0)))");
+        let c = emitir(&ir).unwrap();
+        assert!(c.contains("sil_fibra_yield();"), "sin yield emitido:\n{c}");
     }
 
     #[test]

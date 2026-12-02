@@ -1391,6 +1391,11 @@ fn emitir_instr(
         // WASM: el runtime host posee el pool; no hay import `sil_canal_destruir`.
         // Se mantiene no-op honesto; la verificación del reciclaje es C99.
         Operacion::CerrarCanal { .. } => {}
+        Operacion::Yield => {
+            return Err(ErrorWasm::TipoNoSoportado(
+                "yield no soportado en WASM".into(),
+            ));
+        }
         Operacion::RecibirCanal { canal } => {
             if let Some(v) = ins.resultado {
                 let c = src(*canal)?;

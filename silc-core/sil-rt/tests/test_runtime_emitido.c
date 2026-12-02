@@ -147,41 +147,8 @@ static void capacidades_emitidas(void) {
     ST_CHECK(!sil_cap_validar_(&cap, "/pagos", SIL_PERM_LEER_));
 }
 
-static int ejecutadas;
-static void fibra_emitida(void *ctx) {
-    if (ctx) (*(int *)ctx)++;
-    ejecutadas++;
-}
-
-static void scheduler_emitido(void) {
-    SilSched_ s;
-    int ctx_a = 0, ctx_b = 0;
-    unsigned long i;
-    memset(&s, 0, sizeof s);
-    ejecutadas = 0;
-    ST_CHECK(sil_sched_spawn_(&s, fibra_emitida, &ctx_a));
-    ST_CHECK(sil_sched_spawn_(&s, fibra_emitida, &ctx_b));
-    ST_CHECK(!sil_sched_spawn_(&s, NULL, 0));
-    sil_sched_ejecutar_(&s);
-    ST_CHECK_EQ(ctx_a, 1);
-    ST_CHECK_EQ(ctx_b, 1);
-    ST_CHECK_EQ(ejecutadas, 2);
-    /* Ejecutar de nuevo no repite trabajo ya terminado. */
-    sil_sched_ejecutar_(&s);
-    ST_CHECK_EQ(ejecutadas, 2);
-    /* Limite del pool. */
-    memset(&s, 0, sizeof s);
-    for (i = 0; i < SIL_FIBRAS_MAX_; i++) {
-        if (!sil_sched_spawn_(&s, fibra_emitida, 0)) {
-            ST_FALLA("spawn fallo antes del limite del pool");
-            break;
-        }
-    }
-    ST_CHECK(!sil_sched_spawn_(&s, fibra_emitida, 0));
-    ejecutadas = 0;
-    sil_sched_ejecutar_(&s);
-    ST_CHECK_EQ(ejecutadas, (int)SIL_FIBRAS_MAX_);
-}
+/* Scheduler de fibras: ver `silc-core/sil-rt/tests/test_fiber.c`;
+ * ya no forma parte del runtime emitido por silc-backend. */
 
 /* --- E/S por capacidades del runtime emitido -----------------------------
  * Se ejercitan sil_io_leer_, sil_io_escribir_, sil_red_* y el scheduler tal
@@ -563,7 +530,7 @@ int main(void) {
     ST_CASO(canales_emitidos_contrato);
     ST_CASO(hmac_emitido);
     ST_CASO(capacidades_emitidas);
-    ST_CASO(scheduler_emitido);
+    /* scheduler_emitido se valida en test_fiber.c */
     ST_CASO(eos_leer_fichero_pequeno);
     ST_CASO(eos_leer_fichero_vacio_y_ausente);
     ST_CASO(eos_leer_fichero_grande);
