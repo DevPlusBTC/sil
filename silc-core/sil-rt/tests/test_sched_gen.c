@@ -1,9 +1,11 @@
 /*
  * Contrato de codigo generado por silc-backend C99 (R-03b-1a3).
  *
- * SIL no tiene `print` y `silc run` rechaza `(spawn ...)`, asi que el orden
- * observable de dos tareas + `(yield)` no puede verse desde SIL. Este test
- * reproduce VERBATIM las formas que emite `silc build --target c99` para:
+ * SIL no tiene `print`; `silc run` usa `emitir` de UNA tarea (sin scheduler,
+ * `tareas.len()==1`, `gcc`, sin spawn), no soporta `(spawn ...)`. Asi que el
+ * orden de dos tareas + `(yield)` no se ve desde SIL. Este test reproduce las
+ * formas que emite `silc build --target c99` (`emitir_programa`, scheduler
+ * real; no VERBATIM, p.ej. `sil_arena_main_` se reduce a int) para:
  *
  *   (task a (params) (returns i64) (body (yield) (return 0)))
  *   (task b (params) (returns i64) (body (yield) (return 0)))
