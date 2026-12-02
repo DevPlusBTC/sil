@@ -45,7 +45,7 @@ ANCLAS = (
     "sil_cap_validar_",
     "sil_canal_crear_",
     "sil_canal_enviar_",
-    "sil_sched_ejecutar_",
+    "sil_fiber.h",
 )
 
 BARRA = chr(92)

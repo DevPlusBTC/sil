@@ -99,7 +99,7 @@ fi
 
 echo "== fase 4: runtime emitido por silc-backend (extraccion verbatim)"
 python3 "$RAIZ/scripts/extraer_runtime_c.py" "$BUILD/runtime_emitido.h"
-"$CC" -std=c99 -Wall -Wextra -Werror -D_GNU_SOURCE -I"$BUILD" -I"$TESTS" \
+"$CC" -std=c99 -Wall -Wextra -Werror -D_GNU_SOURCE -I"$BUILD" -I"$TESTS" -I"$RT/include" \
     "${FLAGS_ASAN[@]}" "$TESTS/test_runtime_emitido.c" -o "$BUILD/test_runtime_emitido"
 ejecutar "runtime emitido C99 (ASan/UBSan)" "$BUILD/test_runtime_emitido"
 
