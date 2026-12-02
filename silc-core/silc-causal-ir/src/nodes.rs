@@ -317,6 +317,8 @@ pub enum Operacion {
     CrearCanal {
         capacidad: u64,
     },
+    /// Cede el control al scheduler de fibras.
+    Yield,
     /// Cierra un canal y libera su ranura del pool.
     CerrarCanal {
         canal: ValueId,
@@ -509,6 +511,9 @@ impl TareaIR {
                         continue;
                     }
                     Operacion::CrearCanal { .. } => {
+                        continue;
+                    }
+                    Operacion::Yield => {
                         continue;
                     }
                     Operacion::CerrarCanal { .. } => {

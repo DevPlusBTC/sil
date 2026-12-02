@@ -728,6 +728,10 @@ fn sentencia_de(s: &Sexp) -> Result<Stmt, ErrorFrontend> {
                 span,
             })
         }
+        "yield" => {
+            f.exacta(1)?;
+            Ok(Stmt::Yield { span })
+        }
         "close-chan" => {
             f.exacta(2)?;
             Ok(Stmt::CerrarCanal {

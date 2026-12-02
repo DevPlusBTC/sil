@@ -1268,6 +1268,9 @@ fn emitir_instr(
                 writeln!(cuerpo, "    {n} = sil_canal_crear_({capacidad}ul);").unwrap();
             }
         }
+        Operacion::Yield => {
+            writeln!(cuerpo, "    sil_fibra_yield();").unwrap();
+        }
         Operacion::CerrarCanal { canal } => {
             let c = nombre_val(e, mapa_params, *canal);
             writeln!(cuerpo, "    sil_canal_destruir_({c});").unwrap();
@@ -1738,6 +1741,13 @@ mod tests {
         let c = emitir(&ir).unwrap();
         assert!(c.contains("sil_canal_crear_(8"), "sin crear:\n{c}");
         assert!(c.contains("sil_canal_destruir_("), "sin cerrar canal:\n{c}");
+    }
+
+    #[test]
+    fn yield_emite_sil_fibra_yield() {
+        let ir = ir_de("(task f (params) (returns i64) (body (yield) (return 0)))");
+        let c = emitir(&ir).unwrap();
+        assert!(c.contains("sil_fibra_yield();"), "sin yield emitido:\n{c}");
     }
 
     #[test]
