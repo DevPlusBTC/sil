@@ -10,7 +10,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 |---------|-------|
 | **Tests Rust** | **188/188 ✅** |
 | **Tests Python** | **0/0 ✅** |
-| **Tests C (runtime)** | **52 casos / 318 comprobaciones ✅** |
+| **Tests C (runtime)** | **51 casos / 309 comprobaciones ✅** |
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
