@@ -150,6 +150,27 @@ static void capacidades_emitidas(void) {
 /* Scheduler de fibras: ver `silc-core/sil-rt/tests/test_fiber.c`;
  * ya no forma parte del runtime emitido por silc-backend. */
 
+/* R-03b-1a4: orden `(close-chan)` + `(yield)`, no desbloqueo, no acoplamiento.
+ * `(close-chan CANAL)` -> sil_canal_destruir_; NO emite/inserta sil_fibra_yield;
+ * `sil_fibra_yield` no toca el canal y es no-op sin scheduler. `sil_canal_destruir_`
+ * no bloquea, descarta pendientes (no drenable), libera slot (reciclable), no unblock. */
+static void cerrar_canal_orden(void) {
+    long long h = sil_canal_crear_(1);
+    long long v = -1;
+    ST_CHECK(h >= 0);
+    ST_CHECK(sil_canal_enviar_(h, 42)); /* pendiente antes de cerrar */
+    sil_fibra_yield();                  /* no-op sin scheduler; sin efecto en canal */
+    sil_canal_destruir_(h);             /* (close-chan): orden textual; no bloquea */
+    ST_CHECK(!sil_canal_recibir_(h, &v)); /* pendiente descartado; no drenable */
+    ST_CHECK(v == -1);
+    ST_CHECK(!sil_canal_enviar_(h, 1)); /* cerrado */
+    {                                   /* reciclaje tras cerrar */
+        long long h2 = sil_canal_crear_(1);
+        ST_CHECK(h2 >= 0);
+        sil_canal_destruir_(h2);
+    }
+}
+
 /* --- E/S por capacidades del runtime emitido -----------------------------
  * Se ejercitan sil_io_leer_, sil_io_escribir_, sil_red_* y el scheduler tal
  * como los emite silc: el fichero incluye la extraccion literal del runtime
@@ -528,6 +549,7 @@ int main(void) {
     ST_CASO(arena_emitida_alineacion_cero);
     ST_CASO(arena_emitida_peticion_enorme);
     ST_CASO(canales_emitidos_contrato);
+    ST_CASO(cerrar_canal_orden);
     ST_CASO(hmac_emitido);
     ST_CASO(capacidades_emitidas);
     /* scheduler_emitido se valida en test_fiber.c */
