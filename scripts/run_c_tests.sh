@@ -84,6 +84,9 @@ ejecutar "canales SPSC/MPSC (ASan/UBSan)" "$BUILD/test_channel"
 compilar_test test_fiber.c test_fiber "$RT/src/fiber.c"
 ejecutar "fibras y scheduler (ASan/UBSan)" "$BUILD/test_fiber"
 
+compilar_test test_sched_gen.c test_sched_gen "$RT/src/fiber.c"
+ejecutar "contrato C99 generado: 2 tareas + yield, orden ABab (ASan/UBSan)" "$BUILD/test_sched_gen"
+
 compilar_test test_aio.c test_aio "$RT/src/aio.c"
 ejecutar "E/S asincrona POSIX (ASan/UBSan)" "$BUILD/test_aio"
 

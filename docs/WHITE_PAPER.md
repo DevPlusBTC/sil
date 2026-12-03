@@ -476,7 +476,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 - Backend C99 validado: los tests compilan el C emitido con `gcc`/`clang -Wall -Wextra -Werror` en Linux y macOS
 - Backend WASM binario válido con WASI
 - CLI completo (`build`, `check`, `emit-smt`, `emit-rust`, `run`, `lsp`)
-- 188 tests Rust + 0 Python + 51 casos C (309 comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)
+- 188 tests Rust + 0 Python + 51 casos C (311 comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)
 - Capacidades Zero-Trust con firma HMAC-SHA256
 - TPM 2.0: tipos y framework, sólo Windows (sin pruebas en hardware)
 - Scheduler de fibras cooperativas (Win32 Fibers / ucontext)
