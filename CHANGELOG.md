@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Agregado — R-03b `(yield)` + fibras reales en C99
+- **`(yield)`**: forma 25 S-exp + `Operacion::Yield`. C99 `sil_fibra_yield();`. Scheduler real `sil-rt/src/fiber.c` (`sil_sched_crear(1)`/`sil_sched_spawn`/`sil_sched_ejecutar`/`sil_sched_destruir`; round-robin; `(yield)` no termina; `silc build` no standalone: enlazar `sil-rt/src/fiber.c` + `sil-rt/include/sil_fiber.h`). **WASM rechaza `(yield)`.** `CerrarCanal` no inserta `(yield)`, no reordena, no desbloquea. Pruebas ejecutables: `test_sched_gen` (`ABab`), `cerrar_canal_orden`, `test_fiber`, `cerrar_canal_emite_destruir`, `mil_canales_se_cierran`; `yield_emite_sil_fibra_yield` (subcadena, no cuenta solo).
+
 ### Agregado — R-02 `CerrarCanal`
 - **`(close-chan CANAL)`**: nueva forma S-exp + IR `Operacion::CerrarCanal`; el backend C99 emite `sil_canal_destruir_`, que libera la ranura para reciclaje. WASM es no-op documentado (el runtime host posee el pool). Pruebas: `cerrar_canal_emite_destruir` (RED/GREEN) y `mil_canales_se_cierran` (1.000 canales creados/cerrados). Sintaxis 23→24 formas.
 

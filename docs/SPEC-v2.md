@@ -316,8 +316,18 @@ aparece, es **el último hijo** del `body`; en cualquier otra posición →
 | 22 | `OperarIO` `EnviarRed` | `(io-send EXPR "DESTINO" CAP)` | 4 |
 | 23 | `OperarIO` `RecibirRed` | `(io-recv "DESTINO" CAP NOMBRE)` | 4 |
 | 24 | `CerrarCanal` | `(close-chan CANAL)` | 2 |
+| 25 | `Yield` | `(yield)` | 1 |
 
 Detalles normativos:
+
+- **`(yield)`.** Cede el control al scheduler (`Operacion::Yield`). C99 emite
+  `sil_fibra_yield();`; `silc build --target c99` usa scheduler real
+  `sil-rt/src/fiber.c` (`sil_sched_crear(1)`, `sil_sched_spawn`,
+  `sil_sched_ejecutar`, `sil_sched_destruir`, `sil_fibra_yield`; round-robin;
+  `sil_fibra_yield` no termina la tarea; **no standalone**: enlazar
+  `sil-rt/src/fiber.c` e incluir `sil-rt/include/sil_fiber.h`). **WASM rechaza
+  `(yield)`.** `(close-chan CANAL)` (`CerrarCanal`) no inserta `(yield)`, no
+  reordena, no desbloquea; `sil_canal_destruir_`.
 
 - **`let` vs `let-mut`.** Dos cabezas distintas en vez de un `mut` posicional:
   elimina todo átomo contextual y toda ambigüedad de aridad. `TIPO` se distingue
