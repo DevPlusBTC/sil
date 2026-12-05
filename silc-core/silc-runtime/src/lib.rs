@@ -25,12 +25,7 @@ extern "C" {
     ) -> *mut c_void;
     pub fn sil_arena_destruir(arena: *mut SilArena);
     pub fn sil_arena_reset(arena: *mut SilArena);
-    pub fn sil_arena_promover(
-        origen: *mut SilArena,
-        destino: *mut SilArena,
-        ptr: *mut c_void,
-        tamanio: size_t,
-    );
+    pub fn sil_arena_absorber(origen: *mut SilArena, destino: *mut SilArena);
     pub fn sil_arena_ciclo_iniciar(arena: *mut SilArena) -> u32;
     pub fn sil_arena_ciclo_finalizar(arena: *mut SilArena);
     pub fn sil_arena_ciclo_actual(arena: *mut SilArena) -> u32;

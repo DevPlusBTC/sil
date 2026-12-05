@@ -138,7 +138,7 @@ El runtime se compila y enlaza con el código C generado. Familias principales:
 
 | Familia | Ejemplos |
 |---------|----------|
-| Arenas | `sil_arena_crear`, `sil_arena_asignar` (alineación sobre la dirección, `NULL` ante petición imposible), `sil_arena_reset`, `sil_arena_promover`, `sil_arena_ciclo_*` |
+| Arenas | `sil_arena_crear`, `sil_arena_asignar` (alineación sobre la dirección, `NULL` ante petición imposible), `sil_arena_reset`, `sil_arena_absorber`, `sil_arena_ciclo_*` |
 | Fibras | `sil_sched_crear`, `sil_sched_spawn`, `sil_sched_ejecutar` (round-robin), `sil_fibra_yield` (reanuda el contexto propio de la fibra) |
 | Canales | `sil_channel_crear(arena, capacidad)`, `enviar` (false si lleno/cerrado), `recibir`, `cerrar` (drena), `contar`, `capacidad` |
 | Canales MPSC | `sil_channel_mpsc_*` con la misma semántica y CAS en la cola |

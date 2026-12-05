@@ -1,6 +1,6 @@
 # SIL - Semantic Intention Language
 
-**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (25 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in) ✅ | CI: **build+test en ubuntu-22.04 (matriz ligera); binarios release en Linux/macOS/Windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM = persistencia verificable (`arena_nvm.c`, `tests_nvm`); migración = promoción de arena completa (`sil_arena_promover`), no por objeto**
+**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (25 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in) ✅ | CI: **build+test en ubuntu-22.04 (matriz ligera); binarios release en Linux/macOS/Windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM = persistencia verificable (`arena_nvm.c`, `tests_nvm`); migración = la arena destino absorbe todos los bloques del origen (`sil_arena_absorber`), no por objeto**
 
 Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiempo de compilación. Elimina corrupción de memoria, desbordamientos de búfer, condiciones de carrera y comportamientos no definidos directamente durante la fase de compilación.
 
@@ -10,7 +10,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 |---------|-------|
 | **Tests Rust** | **189/189 ✅** |
 | **Tests Python** | **0/0 ✅** |
-| **Tests C (runtime)** | **52 casos / 319 comprobaciones ✅** |
+| **Tests C (runtime)** | **52 casos / 320 comprobaciones ✅** |
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |

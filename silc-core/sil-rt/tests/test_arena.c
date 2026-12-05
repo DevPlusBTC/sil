@@ -188,7 +188,7 @@ static void limite_de_ciclos(void) {
     sil_arena_destruir(&a);
 }
 
-static void promover_transfiere_bloques(void) {
+static void absorber_transfiere_bloques(void) {
     SilArena origen = sil_arena_crear(256);
     SilArena destino = sil_arena_crear(256);
     void *po = sil_arena_asignar(&origen, 4096, 8); /* bloque propio */
@@ -197,7 +197,7 @@ static void promover_transfiere_bloques(void) {
     ST_CHECK(po != NULL);
     ST_CHECK(pd != NULL);
     total_esperado = destino.asignado_total + origen.asignado_total;
-    sil_arena_promover(&origen, &destino, po, 4096);
+    sil_arena_absorber(&origen, &destino);
     ST_CHECK(origen.inicio == NULL);
     ST_CHECK(origen.actual == NULL);
     ST_CHECK_EQ(origen.asignado_total, 0);
@@ -207,12 +207,12 @@ static void promover_transfiere_bloques(void) {
     sil_arena_destruir(&origen);
 }
 
-static void promover_es_idempotente_y_seguro(void) {
+static void absorber_es_idempotente_y_seguro(void) {
     SilArena a = sil_arena_crear(256);
     SilArena vacia = sil_arena_crear(256);
-    void *p = sil_arena_asignar(&a, 64, 8);
-    sil_arena_promover(&a, &a, p, 64);      /* no debe auto-enlazar */
-    sil_arena_promover(&vacia, &a, NULL, 0); /* origen vacio: no-op */
+    ST_CHECK(sil_arena_asignar(&a, 64, 8) != NULL);
+    sil_arena_absorber(&a, &a);           /* no debe auto-enlazar */
+    sil_arena_absorber(&vacia, &a);       /* origen vacio: no-op */
     ST_CHECK(a.inicio != NULL);
     memset(sil_arena_asignar(&a, 16, 8), 0, 16);
     sil_arena_destruir(&a); /* si hubiera ciclo en la lista, colgaria aqui */
@@ -263,8 +263,8 @@ int main(void) {
     ST_CASO(ciclo_libera_bloques_creados_dentro);
     ST_CASO(ciclo_en_arena_vacia);
     ST_CASO(limite_de_ciclos);
-    ST_CASO(promover_transfiere_bloques);
-    ST_CASO(promover_es_idempotente_y_seguro);
+    ST_CASO(absorber_transfiere_bloques);
+    ST_CASO(absorber_es_idempotente_y_seguro);
     ST_CASO(estres_sin_solapes);
     ST_FIN();
 }
