@@ -327,7 +327,7 @@ Detalles normativos:
   `sil_fibra_yield` no termina la tarea; **no standalone**: enlazar
   `sil-rt/src/fiber.c` e incluir `sil-rt/include/sil_fiber.h`). **WASM rechaza
   `(yield)`.** `(close-chan CANAL)` (`CerrarCanal`) no inserta `(yield)`, no
-  reordena, no desbloquea; `sil_canal_destruir_`.
+  reordena, no desbloquea; `sil_canal_destruir_`. **LLVM rechaza `(yield)`.**
 
 - **`let` vs `let-mut`.** Dos cabezas distintas en vez de un `mut` posicional:
   elimina todo átomo contextual y toda ambigüedad de aridad. `TIPO` se distingue
