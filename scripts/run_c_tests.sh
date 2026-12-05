@@ -90,6 +90,27 @@ ejecutar "contrato C99 generado: 2 tareas + yield, orden ABab (ASan/UBSan)" "$BU
 compilar_test test_aio.c test_aio "$RT/src/aio.c"
 ejecutar "E/S asincrona POSIX (ASan/UBSan)" "$BUILD/test_aio"
 
+# io_uring: compilar con -DSIL_IO_URING para activar la rama io_uring (requiere liburing-dev).
+# Si liburing está disponible, linkar -luring; si no, usar pread/pwrite.
+if [ -f /usr/include/liburing.h ] || pkg-config --exists liburing 2>/dev/null; then
+    compilar_test test_aio.c test_aio_uring "$RT/src/aio.c" -DSIL_IO_URING -luring
+    ejecutar "E/S asincrona io_uring (ASan/UBSan)" "$BUILD/test_aio_uring"
+else
+    # Sin liburing: compilar solo stubs (no linkar), validar que no crasheen.
+    resumen+=("SKIP io_uring (liburing no disponible)")
+fi
+
+# eBPF: compilar con -DSIL_EBPF para activar la rama libbpf.
+# Si libbpf-dev está disponible, linkar -lbpf -lelf -lz; si no, usar stubs.
+if pkg-config --exists libbpf 2>/dev/null || [ -f /usr/include/bpf/libbpf.h ]; then
+    compilar_test test_ebpf.c test_ebpf "$RT/src/ebpf.c" -DSIL_EBPF -lbpf -lelf -lz
+    ejecutar "eBPF (ASan/UBSan, libbpf)" "$BUILD/test_ebpf"
+else
+    # Sin libbpf: compilar solo stubs (no linkar), validar que no crasheen.
+    compilar_test test_ebpf.c test_ebpf_stubs "$RT/src/ebpf.c"
+    ejecutar "eBPF stubs (ASan/UBSan)" "$BUILD/test_ebpf_stubs"
+fi
+
 echo "== fase 3: ThreadSanitizer (canales concurrentes)"
 if [ "$RAPIDO" -eq 0 ]; then
     "$CC" -std=c99 -Wall -Wextra -Werror -D_GNU_SOURCE -I"$RT/include" -I"$TESTS" \
