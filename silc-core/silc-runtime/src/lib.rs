@@ -977,6 +977,38 @@ mod tests_arena_ciclos {
     }
 }
 
+#[cfg(test)]
+mod tests_arena_absorber {
+    use super::*;
+
+    #[test]
+    fn absorbe_bloques_y_vacia_el_origen() {
+        unsafe {
+            let mut origen = sil_arena_crear(256);
+            let mut destino = sil_arena_crear(256);
+            let p = sil_arena_asignar(&mut origen, 4096, 8) as *mut u8;
+            assert!(!p.is_null());
+            let previo = sil_arena_asignar(&mut destino, 16, 8);
+            assert!(!previo.is_null());
+            let total = origen.asignado_total + destino.asignado_total;
+
+            sil_arena_absorber(&mut origen, &mut destino);
+
+            assert!(origen.inicio.is_null(), "el origen queda vacio");
+            assert_eq!(origen.asignado_total, 0);
+            assert_eq!(destino.asignado_total, total);
+            // La memoria asignada en el origen sigue viva en el destino, sin copia.
+            std::ptr::write(p, 0x33);
+            assert_eq!(std::ptr::read(p), 0x33);
+
+            // Absorber una arena en si misma no crea ciclos en la lista.
+            sil_arena_absorber(&mut destino, &mut destino);
+            sil_arena_destruir(&mut destino);
+            sil_arena_destruir(&mut origen);
+        }
+    }
+}
+
 // ============================================================================
 // Persistencia NVM — declaraciones extern "C"
 // ============================================================================
