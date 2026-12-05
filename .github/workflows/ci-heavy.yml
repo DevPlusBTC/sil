@@ -186,7 +186,55 @@ jobs:
         env:
           LLVM_SYS_170_PREFIX: /usr/lib/llvm-17
 
-  # --- 4. Reproducibilidad: doble build -> hashes idénticos ---
+  # --- 4. eBPF (libbpf) ---
+  ebpf-test:
+    name: ebpf tests (libbpf, ASan/UBSan)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install system dependencies (libbpf + liburing)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libbpf-dev liburing-dev
+
+      - name: Verificar libbpf
+        run: |
+          echo "=== libbpf version ==="
+          pkg-config --modversion libbpf 2>/dev/null || echo "(libbpf sin pkg-config, usando /usr/include/bpf)"
+          ls -la /usr/include/bpf/ 2>/dev/null || echo "(/usr/include/bpf no existe)"
+
+      - name: Suite del runtime C con SIL_EBPF=1
+        run: |
+          export SIL_EBPF=1
+          ./scripts/run_c_tests.sh
+
+  # --- 5. io_uring (liburing) ---
+  io-uring-test:
+    name: io_uring tests (liburing, ASan/UBSan)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install system dependencies (liburing)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liburing-dev
+
+      - name: Verificar liburing
+        run: |
+          echo "=== liburing version ==="
+          pkg-config --modversion liburing 2>/dev/null || echo "(liburing sin pkg-config, usando /usr/include)"
+          ls -la /usr/include/liburing.h 2>/dev/null || echo "(/usr/include/liburing.h no existe)"
+
+      - name: Suite del runtime C con SIL_IO_URING=1
+        run: |
+          export SIL_IO_URING=1
+          ./scripts/run_c_tests.sh
+
+  # --- 6. Reproducibilidad: doble build -> hashes idénticos ---
   reproducibilidad:
     name: reproducible build (2x sha256)
     runs-on: ubuntu-22.04
