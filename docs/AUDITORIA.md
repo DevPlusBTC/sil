@@ -145,7 +145,7 @@ También: un fichero **vacío** consumía 64 KiB de arena y un error de lectura 
 | **R-05** | Media | **Resuelto (R-04/R-05)**: el resultado se usa; capacidad inválida imprime `SIL: capacidad invalida` y corta la ejecución (`programa_confianza` sin clave imprime `-1`, no `42`) | `c99.rs` | Emitir `if (!válida) { error; return; }` |
 | **R-06** | Media | `silc build --target wasm` importa `sil.memory` y WASI. **Resuelto (R-06)**: prueba de ejecución `silc-backend/tests/wasm.rs` (`node`, `sil.memory`, WASI `wasi_snapshot_preview1`, `proc_exit`/`fd_write`, `RESULT=0`; falla si no hay `node`, no se salta); `wasmparser` validez | `wasm.rs`, tests | Ejecutar en `wasmtime`/`node` en CI |
 | **R-07** | Media | La rama eBPF nunca se compila en CI (los jobs instalan `libbpf-dev` pero no definen `SIL_EBPF=1`) y está escrita contra libbpf 0.x | `.github/workflows/rust.yml`, `sil-rt/src/ebpf_linux.c` | Job opt-in con libbpf 1.x y API actualizada |
-| **R-08** | Media | `Scheduler::spawn` es `unsafe` y el scheduler rechaza `spawn` mientras ejecuta: no hay cola segura para M:N | `silc-runtime/src/lib.rs` | Cola MPSC (ya verificada) como buzón de spawn |
+| **R-08** | Media | **Resuelto (R-08)**: `sil_sched_spawn` acepta registro con el scheduler en marcha; desde una fibra el hijo se difiere a un buzón y se adopta en el siguiente turno (`adoptar_pendientes`), así que corre en la misma `sil_sched_ejecutar`. Otro hilo sigue rechazado (scheduler por hilo; M:N es P2). `Scheduler::spawn` sigue `unsafe` por el `arg: *mut c_void`, que es el contrato correcto | `sil-rt/src/fiber.c`, `test_fiber.c` (`spawn_desde_fibra_se_ejecuta`) | Buzón de spawn diferido |
 | **R-09** | Baja | `sil_arena_promover` promueve **la arena completa**, no el objeto `(ptr, tamanio)`; el nombre `migrar_cero_costo` sugiere migración de esquemas | `arena.c`, whitepaper §4.1 | Renombrar a `sil_arena_absorber` o implementar promoción por objeto con copia medida |
 | **R-10** | Baja | `docs/` mezcla estado real y aspiracional en frases sueltas («CI verde» vs README «CI fallando») | README, WHITE_PAPER | Una sola fuente de estado (`docs/ESTADO.md`) generada |
 | **R-11** | Baja | `silc-runtime` usa `std::env::set_var` (no seguro en edition 2024) en tests | `lib.rs` tests | Pasar la clave por `sil_cap_fijar_clave` en lugar de variables de entorno |
@@ -189,7 +189,7 @@ Lectura honesta: el coste **del anillo** es 3,1 ns por par enviar+recibir. Los n
 | ADTs (`estructura`/`variante`/`modelo`) en binario | Parseados a AST; el backend los rechaza con `TipoNoSoportado` | Lowering a IR + layout C (tagged union) + codegen WASM |
 | Servicios y red | El parser acepta `servicio`; solo se emiten sus tareas | IR de servicio (listener, handlers), runtime TCP en el C emitido (hay cliente mínimo), colas por conexión |
 | Memoria persistente / NVM | Solo AST | `mmap` + layout estable + migración lazy on-read |
-| Scheduler M:N | Un scheduler por hilo; `n_hilos_os` se ignora | Buzón de spawn por hilo (MPSC), work-stealing, afinidad |
+| Scheduler M:N | Un scheduler por hilo; `n_hilos_os` se ignora; el spawn desde una fibra ya se difiere a un buzón | Work-stealing, afinidad y buzón MPSC entre hilos |
 | LLVM | Implementado, sin job | Validar en CI o marcar experimental en la doc |
 | Certificaciones (EAL7/DO-178C/ASIL-D) | Objetivos | Trazabilidad requisito↔test↔código, análisis de cobertura MC/DC, verificación formal del núcleo |
 
