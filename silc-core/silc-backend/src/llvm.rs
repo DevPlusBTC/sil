@@ -730,9 +730,10 @@ mod tests {
 
     #[test]
     fn yield_rechazado_llvm() {
-        let prog =
-            silc_frontend::parsear("(task f (params) (returns i64) (body (yield) (return 0)))")
-                .expect("parse OK");
+        let prog = silc_frontend::a_ast::parsear(
+            "(task f (params) (returns i64) (body (yield) (return 0)))",
+        )
+        .expect("parse OK");
         let silc_frontend::ast::Decl::Tarea(t) = &prog.defs[0] else {
             panic!("esperaba una tarea");
         };
