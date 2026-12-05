@@ -65,9 +65,9 @@ void sil_arena_destruir(SilArena *arena);
 void sil_arena_reset(SilArena *arena);
 
 /* Transfiere TODOS los bloques del origen al destino sin copiar datos.
- * `ptr`/`tamanio` se mantienen por compatibilidad ABI (la promocion es a nivel
- * de arena). No hace nada si `origen == destino` (evita ciclos en la lista). */
-void sil_arena_promover(SilArena *origen, SilArena *destino, void *ptr, size_t tamanio);
+ * La promocion es a nivel de arena, no de objeto: no acepta puntero ni tamano.
+ * No hace nada si `origen == destino` (evita ciclos en la lista). */
+void sil_arena_absorber(SilArena *origen, SilArena *destino);
 
 /* Sub-arenas ciclicas: `iniciar` abre un ciclo (id > 0, 0 = desbordamiento) y
  * `finalizar` reclama en O(1) en bytes todo lo asignado desde la marca. */

@@ -10,7 +10,7 @@
  *     bloque perezosamente.
  *  4. Los ciclos son O(1) en bytes (restaurar el offset de la marca) y O(n) en
  *     los bloques creados dentro del ciclo (se liberan).
- *  5. `sil_arena_promover` nunca forma ciclos en la lista de bloques.
+ *  5. `sil_arena_absorber` nunca forma ciclos en la lista de bloques.
  */
 
 #include "sil_arena.h"
@@ -158,12 +158,9 @@ void sil_arena_reset(SilArena *arena) {
     memset(arena->ciclos, 0, sizeof(arena->ciclos));
 }
 
-void sil_arena_promover(SilArena *origen, SilArena *destino, void *ptr, size_t tamanio) {
-    /* Transferencia zero-copy de los bloques del origen al destino.
-     * `ptr`/`tamanio` se conservan en la firma por compatibilidad ABI: la
+void sil_arena_absorber(SilArena *origen, SilArena *destino) {
+    /* Transferencia zero-copy de los bloques del origen al destino. La
      * promocion es a nivel de arena (todos los bloques), no de objeto. */
-    (void)ptr;
-    (void)tamanio;
     if (!origen || !destino || origen == destino) return; /* nunca auto-enlazar */
     if (!origen->inicio) return;
 
@@ -184,11 +181,6 @@ void sil_arena_promover(SilArena *origen, SilArena *destino, void *ptr, size_t t
     origen->inicio = NULL;
     origen->actual = NULL;
     origen->asignado_total = 0;
-}
-
-/* Migracion zero-cost: alias documentado de la promocion de bloques. */
-void sil_arena_migrar_cero_costo(SilArena *origen, SilArena *destino) {
-    sil_arena_promover(origen, destino, NULL, 0);
 }
 
 /* ===========================================================================

@@ -176,9 +176,10 @@ El runtime embebido en el C generado (`silc-backend/src/c99.rs`, `RUNTIME_ARENA`
 es la misma estructura, con `sil_arena_crear_` / `sil_arena_asignar_` /
 `sil_arena_destruir_` y `SIL_ARENA_PAGE_ = 65536`.
 
-`sil_arena_promover(origen, destino, ptr, tamanio)` **ignora `ptr`/`tamanio`** y
-reencadena *todos* los bloques del origen al destino (promoción a nivel de
-arena, no de objeto). Es lo que usa la migración zero-cost.
+`sil_arena_absorber(origen, destino)` reencadena *todos* los bloques del origen
+al destino sin copiar datos (absorción a nivel de arena, no de objeto). No tiene
+variante por objeto: la firma no acepta puntero ni tamaño. Es lo que usa la
+migración zero-cost.
 
 ### 4.2 Sub-Arenas Cíclicas $O(1)$ — Implementado ✅ (`sil-rt/src/arena.c`)
 
@@ -427,7 +428,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 - Backend C99 validado: los tests compilan el C emitido con `gcc`/`clang -Wall -Wextra -Werror` en Linux y macOS
 - Backend WASM binario válido con WASI
 - CLI completo (`build`, `check`, `emit-smt`, `emit-rust`, `run`, `lsp`)
-- 189 tests Rust + 0 Python + 52 casos C (319 comprobaciones) pasando; CI en ubuntu-22.04 (incluye fuzz y reproducibilidad)
+- 189 tests Rust + 0 Python + 52 casos C (320 comprobaciones) pasando; CI en ubuntu-22.04 (incluye fuzz y reproducibilidad)
 - Capacidades Zero-Trust con firma HMAC-SHA256
 - TPM 2.0: tipos y framework, sólo Windows (sin pruebas en hardware)
 - Scheduler de fibras cooperativas (Win32 Fibers / ucontext)

@@ -164,6 +164,9 @@
 - `silc-lsp` (duplicado fuera del workspace, framing inválido).
 - NVM y targets sin codegen (`SPIR-V`).
 
+### Cambiado — runtime C: `sil_arena_promover` → `sil_arena_absorber`
+- La promoción de bloques es a nivel de arena, nunca por objeto: `sil_arena_promover(origen, destino, ptr, tamanio)` ignoraba `ptr`/`tamanio`. Se sustituye por `sil_arena_absorber(origen, destino)`, cuya firma no admite puntero ni tamaño, y se elimina el alias no declarado `sil_arena_migrar_cero_costo`. Pruebas: `absorber_transfiere_bloques`, `absorber_es_idempotente_y_seguro`.
+
 ## 0.1.0 - Primera versión
 
 ### Crates del workspace
