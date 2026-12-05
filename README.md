@@ -8,7 +8,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 
 | Métrica | Valor |
 |---------|-------|
-| **Tests Rust** | **189/189 ✅** |
+| **Tests Rust** | **190/190 ✅** |
 | **Tests Python** | **0/0 ✅** |
 | **Tests C (runtime)** | **52 casos / 320 comprobaciones ✅** |
 | **Crates** | 7/7 compilan |
