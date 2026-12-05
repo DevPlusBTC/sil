@@ -1,6 +1,6 @@
 # Capacidades verificadas
 
-Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compila en CI, (b) tiene un test que la ejecuta y (c) el test falla si se rompe. Esta tabla es el mapa vigente; `docs/WHITE_PAPER.md` es la matriz de estado y `docs/AUDITORIA.md` es histórica.
+Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compila en CI, (b) tiene un test que la ejecuta y (c) el test falla si se rompe. Esta tabla es el mapa vigente; `README.md` es la única fuente de estado.
 
 | Capacidad | Evidencia (test) | Comando |
 |---|---|---|
@@ -14,8 +14,8 @@ Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compi
 | Backend WASM (incl. `mientras`) | `wasm::tests::mientras_bloque_valido`, `si_bloque_valido` | `cargo test -p silc-backend --locked` |
 | Backend LLVM | `emit_llvm_simple_task` (Linux, LLVM 17) | job `llvm-test` de `ci-heavy.yml` |
 | Runtime C: arenas/canales/fibras | 52 casos C (ASan/UBSan/TSan) | `scripts/run_c_tests.sh` |
-| `CerrarCanal` (R-02) | `cerrar_canal_emite_destruir`, `mil_canales_se_cierran` (1.000 canales), runtime C recycling test, `cerrar_canal_orden` (R-03b-1a4: orden + no-unblock ejecutable) | `cargo test -p silc-backend --locked`; `scripts/run_c_tests.sh` |
-| `(yield)` (R-03b) | forma 25; `Operacion::Yield`; C99 `sil_fibra_yield`; scheduler `sil-rt/fiber.c` `sil_sched_*`; round-robin; no termina; no standalone; WASM rechaza; LLVM rechaza `(yield)` | `test_sched_gen`, `test_fiber`, `yield_emite_sil_fibra_yield`, `yield_rechazado_llvm`, `silc build --target c99`; `scripts/run_c_tests.sh` |
+| `CerrarCanal` | `cerrar_canal_emite_destruir`, `mil_canales_se_cierran` (1.000 canales), runtime C recycling test, `cerrar_canal_orden` (orden + no-unblock ejecutable) | `cargo test -p silc-backend --locked`; `scripts/run_c_tests.sh` |
+| `(yield)` | forma 25; `Operacion::Yield`; C99 `sil_fibra_yield`; scheduler `sil-rt/fiber.c` `sil_sched_*`; round-robin; no termina; no standalone; WASM rechaza; LLVM rechaza `(yield)` | `test_sched_gen`, `test_fiber`, `yield_emite_sil_fibra_yield`, `yield_rechazado_llvm`, `silc build --target c99`; `scripts/run_c_tests.sh` |
 | Capacidades HMAC | `tests_capacidad::*` | `cargo test -p silc-runtime --locked` |
 | Contratos Rust (require/ensure/invariant) | `tests::test_require_*`, `test_invariant_*` | `cargo test -p silc-runtime --locked` |
 | NVM y CRC64/HMAC | `tests_nvm::*` | `cargo test -p silc-runtime --locked` |
@@ -26,7 +26,7 @@ Regla (`CONTRIBUTING.md`): una capacidad se documenta como ✅ solo si (a) compi
 | Build reproducible | doble build + sha256 idéntico | job `reproducible build (2x sha256)` |
 | Fuzz de roundtrip | targets `cargo fuzz` con ASan | job `fuzz` de `ci-heavy.yml` |
 | Ejemplos de la documentación | `silc check` sobre bloques `lisp` no marcados | `scripts/check_doc_examples.py` |
-| C emitido ejecutado (R-01/R-05) | compilar y ejecutar `programa_confianza.sexp`, comparar `stdout=-1` (capacidad inválida sin clave: fallo cerrado) | `python3 scripts/check_generated_c_examples.py` |
+| C emitido ejecutado | compilar y ejecutar `programa_confianza.sexp`, comparar `stdout=-1` (capacidad inválida sin clave: fallo cerrado) | `python3 scripts/check_generated_c_examples.py` |
 
 **No declaradas ✅ sin evidencia vigente:** codegen de ADTs (`estructura`/`variante`/`modelo`), codegen completo de servicios/red y eventos, NVM lazy on-read, backend SPIR-V/GPU y certificaciones EAL7/DO-178C/ASIL-D (objetivos, no implementación). Si un commit histórico parece contradecir esto, prevalece el test ejecutable de la tabla.
 

@@ -14,7 +14,20 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
-| **Próximo hito** | ADTs: lowering `estructura`/`variante` a struct + union etiquetada (pattern matching ya parseado), en `docs/AUDITORIA.md` P1 |
+| **Próximo hito** | ADTs: lowering `estructura`/`variante` a struct + union etiquetada (pattern matching ya parseado) — [issue #23](https://github.com/DevPlusBTC/sil/issues/23) |
+
+## Limitaciones conocidas
+
+| Limitación | Alternativa |
+|---|---|
+| La última tarea con parámetros se emite como biblioteca (sin `main`) | Añadir una tarea principal sin parámetros al final |
+| `generar` en C99 requiere tarea principal sin parámetros | Usar WASM o una principal sin parámetros |
+| Los canales tienen capacidad acotada: `enviar` falla con el canal lleno | Dimensionar con `(canal N)` o drenar antes de enviar |
+| Los canales aceptan `void *` no nulo; enviar `NULL` devuelve `false` | Enviar un puntero a un valor |
+| SMT: timeout de 60 s por defecto en postcondiciones complejas | Ajustar `--smt-timeout`; simplificar `prove` |
+| Sin stdlib/prelude | Definir los tipos base en cada archivo |
+| Sin `silpm` / `silfmt` / `silup` | Usar `cargo build` + `silc` directo |
+| LSP sin hover, ir a definición ni formateador | Usar completion y diagnósticos |
 
 ---
 
@@ -42,7 +55,7 @@ Cubre arenas (alineación, desbordamiento, ciclos, promoción), canales SPSC/MPS
 (contrapresión, concurrencia real), fibras (round-robin, `yield`), SHA-256/HMAC
 contra vectores FIPS 180-4 y RFC 4231, capacidades Zero-Trust y el runtime
 embebido que `silc build --target c99` inyecta en cada programa.
-Estado, hallazgos y hoja de ruta: [`docs/AUDITORIA.md`](docs/AUDITORIA.md).
+Mapa capacidad → test: [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md). Historial: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Instalación
 
@@ -54,7 +67,7 @@ cargo build --release -p silc-cli
 ```
 
 Las librerías `silc-frontend`, `silc-causal-ir`, `silc-backend` y `silc-runtime`
-sí están publicadas en crates.io.
+sí están publicadas en crates.io. MSRV: **1.88.0** (la CI usa 1.97.1).
 
 ## Uso Rápido
 

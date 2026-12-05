@@ -198,7 +198,7 @@ lo configura un humano en *Settings → Branches*:
 - **No silencies un gate** (`#[allow]`, `#pragma`, `--no-verify`, `-D warnings`
   desactivado) para que pase: si un gate estorba, se discute en un issue aparte.
   Un `#pragma` que silencia warnings del runtime emitido fue justo lo que ocultó
-  el fallo de alineación documentado en `docs/AUDITORIA.md`.
+  el fallo de alineación documentado en `CHANGELOG.md`.
 
 ### Reglas anti-deriva
 

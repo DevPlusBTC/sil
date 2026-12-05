@@ -1,22 +1,22 @@
 # Changelog
 
-> **Versión publicada:** `v2.0.0` (rompimiento de sintaxis: CNL → S-exp). Release con binarios, SBOM y atestación. Siguiente hito: `R-01` (ejecutar el C emitido en CI y comparar `stdout`).
+> **Versión publicada:** `v2.0.0` (rompimiento de sintaxis: CNL → S-exp). Release con binarios, SBOM y atestación. Hoja de ruta abierta: [issue #23](https://github.com/DevPlusBTC/sil/issues/23).
 
 ## Unreleased
 
-### Agregado — R-03b `(yield)` + fibras reales en C99
+### Agregado — `(yield)` y fibras reales en C99
 - **`(yield)`**: forma 25 S-exp + `Operacion::Yield`. C99 `sil_fibra_yield();`. Scheduler real `sil-rt/src/fiber.c` (`sil_sched_crear(1)`/`sil_sched_spawn`/`sil_sched_ejecutar`/`sil_sched_destruir`; round-robin; `(yield)` no termina; `silc build` no standalone: enlazar `sil-rt/src/fiber.c` + `sil-rt/include/sil_fiber.h`). **WASM rechaza `(yield)`.** `CerrarCanal` no inserta `(yield)`, no reordena, no desbloquea. Pruebas ejecutables: `test_sched_gen` (`ABab`), `cerrar_canal_orden`, `test_fiber`, `cerrar_canal_emite_destruir`, `mil_canales_se_cierran`; `yield_emite_sil_fibra_yield` (subcadena, no cuenta solo).
 
-### Agregado — R-02 `CerrarCanal`
+### Agregado — `(close-chan CANAL)`
 - **`(close-chan CANAL)`**: nueva forma S-exp + IR `Operacion::CerrarCanal`; el backend C99 emite `sil_canal_destruir_`, que libera la ranura para reciclaje. WASM es no-op documentado (el runtime host posee el pool). Pruebas: `cerrar_canal_emite_destruir` (RED/GREEN) y `mil_canales_se_cierran` (1.000 canales creados/cerrados). Sintaxis 23→24 formas.
 
 ### Agregado — `silc check --json`
 - Salida machine-readable por archivo: `{"ok": bool, "file": string, "error": string|null}`; en fallo sale con exit `1` sin mezclar texto humano en stdout. Pruebas RED/GREEN: `check_json_ok`, `check_json_failure`.
 
-### Corregido — R-04/R-05
+### Corregido — validación de capacidades en el C emitido
 - **`validar cap`**: el C emitido pasa ahora el recurso y el permiso de la solicitud a `sil_cap_validar_`, en vez de `(0, 0)`, y corta la ejecución cuando la validación falla. Prueba de regresión: `validar_cap_usa_recurso_y_permiso_y_corta` falla antes del cambio. Como consecuencia, `programa_confianza` sin `SIL_CAP_KEY` imprime `-1` (fallo cerrado) en vez de `42`.
 
-### Agregado — R-01
+### Agregado — verificación del C emitido
 - **Verificación del C emitido**: `scripts/check_generated_c_examples.py` compila y **ejecuta** el C generado y compara `stdout` contra `examples/sexp/expected/*.stdout`. Se conecta al CI ligero. Prueba de regresión: cambiar el golden a `99` hace fallar el script con exit 1.
 
 ### Cambiado — migración S-exp (PR #1-#3)
@@ -26,7 +26,7 @@
 - **Documentación**: `ARCHITECTURE.md`, `docs/CAPABILITIES.md`, cuatro ADR y `scripts/check_doc_examples.py`; los ejemplos ejecutables de la docu se validan en CI.
 - **CI Heavy**: 4 jobs verdes (smt, fuzz, reproducible, llvm); LLVM 17 con `libpolly-17-dev` y correcciones de `inkwell 0.4` en el backend.
 
-### Corregido — runtime C (auditoría 2026-10-30, ver `docs/AUDITORIA.md`)
+### Corregido — runtime C
 - **Canales**: `sil_channel_enviar` hacía SEGV en el primer envío. El macro
   `ATOMIC_CAS` pasaba *el valor* del puntero como dirección del valor esperado
   (`(void **)(old)` en vez de `&old`), así que `atomic_compare_exchange`
@@ -119,11 +119,8 @@
 - CI: job `runtime-c` (ubuntu-latest) y `scripts/**` añadido a los filtros de
   `paths`, que antes no disparaban CI al cambiar herramientas.
 - `scripts/test_counts.py`: cuenta también los casos C y sincroniza la nueva
-  fila/filas en README, SPEC y WHITE_PAPER; modo `TEST_COUNTS_FAKE_RUST` para
+  fila/filas en README y WHITE_PAPER; modo `TEST_COUNTS_FAKE_RUST` para
   trabajar sin toolchain de Rust (documentado y nunca usado en CI).
-- `docs/AUDITORIA.md`: auditoría completa con hallazgos (C-01…C-07 corregidos,
-  R-01…R-11 abiertos con prioridad y plan), medidas de rendimiento, decisiones
-  de diseño y definición de «verificado».
 
 ### Corregido
 - Backend C99: helpers `sil_le64`/`sil_le32` renombrados sin sufijo `_` (coinciden con sus llamadas en el runtime); etiquetas `blk_N` solo se emiten si son target de salto o bloque de entrada (evita `-Wunused-label`).

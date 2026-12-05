@@ -293,7 +293,6 @@ jobs:
 
             ### Documentación
             - Especificación normativa S-exp: `docs/SPEC-v2.md`
-            - Estado implementado: `docs/SPEC.md`
             - Whitepaper: `docs/WHITE_PAPER.md`
             - Guía de usuario: `docs/USER_GUIDE.md`
             - API: `docs/API.md`

@@ -1,7 +1,7 @@
 # SIL API Reference
 
 Referencia de lo que existe hoy en el repositorio. Para la gramática completa
-ver [SPEC.md](SPEC.md); para el diseño aspiracional, [WHITE_PAPER.md](WHITE_PAPER.md).
+ver [SPEC-v2.md](SPEC-v2.md); para el diseño aspiracional, [WHITE_PAPER.md](WHITE_PAPER.md).
 
 ---
 
@@ -30,6 +30,9 @@ Opciones globales:
 Convención de compilación: la **última tarea** es la principal. Si tiene
 parámetros, el backend emite una biblioteca (sin `main` en C99 y sin `start`
 en WASM).
+
+Códigos de salida: `0` = OK, `1` = error (sintaxis, SMT o E/S). Los archivos se
+reconocen por su primer carácter (`(`), no por la extensión; se recomienda `.sexp`.
 
 ---
 
@@ -144,7 +147,7 @@ El runtime se compila y enlaza con el código C generado. Familias principales:
 
 Las firmas exactas están en `silc-core/silc-runtime/src/lib.rs` y en los headers
 de `silc-core/sil-rt/include/`. El contrato de cada función está verificado por
-`scripts/run_c_tests.sh` (ASan/UBSan/TSan); ver `docs/AUDITORIA.md`.
+`scripts/run_c_tests.sh` (ASan/UBSan/TSan).
 
 ---
 
@@ -160,3 +163,17 @@ Métodos implementados:
 - `textDocument/completion` (formas S-exp, tipos, permisos, operadores y literales)
 
 Pendiente: hover, definición, formateador, debugger.
+
+---
+
+## 9. Extensión VS Code (`silc-vscode`)
+
+Instalación: `cd silc-vscode && npm install && npm run compile`, abrir esa
+carpeta en VS Code y pulsar F5. Requiere `silc` en el `PATH`.
+
+- Cliente LSP contra `silc lsp`: diagnósticos en tiempo real y completion.
+- Comandos `SIL: Compilar archivo actual a C99` (`sil.compile`) y
+  `SIL: Verificar invariantes SMT del archivo actual` (`sil.verify`).
+- Gramática S-exp en `syntaxes/` (comentarios `;`, paréntesis).
+
+Pendiente: hover, formateador y empaquetado `.vsix`.
