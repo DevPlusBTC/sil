@@ -10,7 +10,7 @@
 
 | Componente | Estado | Tests | Notas |
 |------------|--------|-------|-------|
-| **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 24 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
+| **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 25 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
 | **Causal-IR** (SSA + SMT) | Listo para probar | 31/31 ✅ | SSA, invariantes, definiciones `let`, lowering |
 | **SMT Intervalos (Rust)** | Listo para probar | 21/21 ✅ | Sound/incompleto, cache SHA3-512 |
 | **SMT Z3 Backend** | Listo para probar | 10/10 ✅ | `gh-release` (Z3 4.13.0), feature `smt` opt-in en el CLI |
@@ -25,7 +25,7 @@
 | **Async I/O (io_uring/IOCP/POSIX)** | Listo para probar (runtime) | 1/1 ✅ | Por defecto `pread`/`pwrite` (POSIX) e IOCP (Windows); `io_uring` sólo con `SIL_IO_URING=1`; falta integrarlo al codegen |
 | **Capacidades (validación)** | Listo para probar | 17/17 ✅ | Permisos, expiración, firma HMAC-SHA256 |
 | **TPM 2.0** | Listo para probar (sólo Windows) | 0/0 | Módulo `m34_tpm2` bajo `#[cfg(target_os = "windows")]` (TBS); en Linux/macOS no se compila |
-| **eBPF Kernel** | Operativo (Linux, SIL_EBPF=1) ✅ | 4/4 | libbpf ≥ 1.0; compatibilidad 0.x/1.x vía macro `sil_bpf_map_create`; stubs con `SIL_EBPF_NO_SOPORTADO` en modo default y Windows |
+| **eBPF Kernel** | Opt-in, **no verificado en CI** (stubs; hardware no verificado) | 4/4 stubs | libbpf ≥ 1.0; ningún job define `SIL_EBPF=1` (R-07); loader C sin test ejecutable |
 | **Certificaciones (EAL7/DO-178C/ASIL-D)** | 🎯 OBJETIVO | 0/0 | Objetivos de diseño |
 
 ---
@@ -460,7 +460,7 @@ Enlace directo a `.so`/`.dll`/`.dylib` vía ABI C. Sin wrappers.
 | **Capacidades (firma TPM)** | Listo para probar ✅ | HMAC-SHA256 implementado |
 | **TPM 2.0** | Listo para probar ✅ | Framework implementado |
 | **Z3 Backend** | Listo para probar | 0/0 | Compila con `vendored`, feature `smt` |
-| **eBPF Kernel** | Operativo (Linux, SIL_EBPF=1) ✅ | libbpf ≥ 1.0; compatibilidad 0.x/1.x; stubs en modo default |
+| **eBPF Kernel** | Opt-in, no verificado en CI (stubs) | libbpf ≥ 1.0; sin job con `SIL_EBPF=1`; stubs en modo default |
 | **Certificaciones (EAL7/DO-178C/ASIL-D)** | 🎯 OBJETIVO | |
 
 ---
