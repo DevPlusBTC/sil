@@ -41,10 +41,3 @@ silc-frontend  →  silc-causal-ir  →  silc-backend
 4. Release (`.github/workflows/release.yml`): audit + deny + reproducibilidad, binarios multiplataforma, SBOM y atestación de procedencia.
 
 Una capacidad se documenta como ✅ solo si tiene un test que la ejecuta y falla al romperla (`CONTRIBUTING.md`).
-
-## Decisiones registradas
-
-- [ADR-0001: migración CNL → S-exp](docs/adr/0001-migracion-a-sexpr.md)
-- [ADR-0002: verificación SMT con intervalos y fallback Z3](docs/adr/0002-smt-intervalos-y-z3.md)
-- [ADR-0003: LLVM 17 y Polly en CI](docs/adr/0003-llvm-17-y-polly.md)
-- [ADR-0004: integración por PR y squash](docs/adr/0004-integracion-por-pr-y-squash.md)
