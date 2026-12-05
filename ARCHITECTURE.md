@@ -40,7 +40,7 @@ silc-frontend  →  silc-causal-ir  →  silc-backend
 3. CI Heavy (`.github/workflows/ci-heavy.yml`): smt, fuzz, reproducible y llvm.
 4. Release (`.github/workflows/release.yml`): audit + deny + reproducibilidad, binarios multiplataforma, SBOM y atestación de procedencia.
 
-Una capacidad se documenta como ✅ solo si tiene un test que la ejecuta y falla al romperla (`CONTRIBUTING.md`, `docs/AUDITORIA.md`).
+Una capacidad se documenta como ✅ solo si tiene un test que la ejecuta y falla al romperla (`CONTRIBUTING.md`).
 
 ## Decisiones registradas
 

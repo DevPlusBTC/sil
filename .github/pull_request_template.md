@@ -34,7 +34,7 @@ $ scripts/pre-pr.sh
 <!-- Cambios de comportamiento, compatibilidad ABI/API, migraciones, rendimiento. -->
 
 - [ ] Sin cambios incompatibles (API pública / ABI C / formato de fichero)
-- [ ] Si hay cambio incompatible: está documentado en `CHANGELOG.md` y en `docs/SPEC.md`
+- [ ] Si hay cambio incompatible: está documentado en `CHANGELOG.md` y en `docs/SPEC-v2.md`
 
 ## Checklist de estilo
 

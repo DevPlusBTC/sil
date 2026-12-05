@@ -26,6 +26,6 @@ Eliminar `lexer.rs` y `parser.rs` de CNL y adoptar S-exp como única sintaxis. `
 
 ## Consequences
 - Cambio rompiente: la versión propuesta es `v2.0.0`, no un parche.
-- `docs/SPEC-v2.md` es ahora la referencia; `docs/SPEC.md` queda como resumen de estado implementado.
+- `docs/SPEC-v2.md` es la única referencia normativa; no hay un documento aparte de «estado implementado» (el estado vive en `README.md`).
 - Todo inicio rápido y release notes deben usar `.sexp`.
 - La migración quedó cubierta por tests de integración y por la paridad AST verificada contra el legacy antes de borrarlo.

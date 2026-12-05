@@ -28,9 +28,6 @@ WORKSPACE = RAIZ / "silc-core"
 PY_TESTS = []
 C_TESTS = sorted((RAIZ / "silc-core" / "sil-rt" / "tests").glob("test_*.c"))
 
-MARCA_INICIO = "<!-- generado-por: scripts/test_counts.py -->"
-MARCA_FIN = "<!-- /generado -->"
-
 
 def leer(ruta: Path) -> tuple[str, bool]:
     """Devuelve el texto con fin de línea normalizado a LF y si el archivo usa CRLF.
@@ -196,13 +193,6 @@ def actualizar_fila_c(texto: str, etiqueta: str, casos: int, comprobaciones: int
     return patron_ancla.sub(lambda m: m.group(0) + "\n" + nueva, texto)
 
 
-def tabla_crates(conteos: dict[str, int]) -> str:
-    lineas = [MARCA_INICIO, "| Crate | Tests |", "|---|---|"]
-    lineas += [f"| `{c}` | {n} |" for c, n in conteos.items()]
-    lineas += [f"| **Total** | **{sum(conteos.values())}** |", MARCA_FIN]
-    return "\n".join(lineas)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sincroniza conteos de tests en docs.")
     parser.add_argument(
@@ -256,29 +246,10 @@ def main() -> int:
         t2,
         r"^- \d+ tests Rust \+ \d+ Python.*$",
         f"- {rust_total} tests Rust + {py_total} Python + {c_casos} casos C ({c_checks} "
-        "comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)",
+        "comprobaciones) pasando; CI en ubuntu-22.04 (incluye fuzz y reproducibilidad)",
         paper,
     )
     cambios.append((paper, t, t2, paper_crlf))
-
-    spec = RAIZ / "docs/SPEC.md"
-    t, spec_crlf = leer(spec)
-    t2 = reemplazar_una_vez(
-        t,
-        r"\| Tests \| Listo para probar \|.*$",
-        f"| Tests | Listo para probar | {rust_total} Rust + {py_total} Python + "
-        f"{c_casos} C |",
-        spec,
-    )
-    bloque = re.compile(re.escape(MARCA_INICIO) + r".*?" + re.escape(MARCA_FIN), re.S)
-    if not bloque.search(t2):
-        sys.exit(
-            f"error: {spec.name}: falta el bloque {MARCA_INICIO} … {MARCA_FIN} "
-            "donde va la tabla por crate"
-        )
-    tabla = tabla_crates({**conteos, "sil-rt (C, casos)": c_casos})
-    t2 = bloque.sub(lambda _m: tabla, t2)
-    cambios.append((spec, t, t2, spec_crlf))
 
     desfasados = [ruta for ruta, antes, despues, _crlf in cambios if antes != despues]
 

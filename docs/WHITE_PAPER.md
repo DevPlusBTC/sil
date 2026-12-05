@@ -1,32 +1,8 @@
 # Whitepaper: Especificación Técnica Formal del Lenguaje de Intención Semántica (SIL)
 
-**Versión de Especificación:** 2.0.0 (propuesta; pendiente de tag)
+**Versión de Especificación:** 2.0.0 (publicada)
 **Clasificación de Seguridad:** **EN DESARROLLO** — Grado Militar (EAL7/DO-178C/ASIL-D) = **OBJETIVOS** 🎯
-| **Estado Real:** **Fase 0 (Semilla)** — Frontend + IR + Intervalos + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in en el CLI) = ✅ Listo para probar | CI verde en los 3 OS (build, test, clippy, fmt, smt, fuzz, reproducibilidad) | **LLVM = operativo ✅ (control de flujo + phi nodes + ADTs; job CI Ubuntu 22.04 + LLVM 17)** | eBPF = operativo en Linux con libbpf ≥ 1.0 (`SIL_EBPF=1`); stubs en modo default; io_uring opt-in (`SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | NVM = funcional ✅
-
----
-
-## 📊 Matriz de Estado Honesta
-
-| Componente | Estado | Tests | Notas |
-|------------|--------|-------|-------|
-| **Frontend S-exp** (Reader + AST Builder) | Listo para probar | 14/14 integración ✅ | S-exp mínimas, 25 formas, 10 BinOp, 13 TipoDato; CNL legacy removido |
-| **Causal-IR** (SSA + SMT) | Listo para probar | 31/31 ✅ | SSA, invariantes, definiciones `let`, lowering |
-| **SMT Intervalos (Rust)** | Listo para probar | 21/21 ✅ | Sound/incompleto, cache SHA3-512 |
-| **SMT Z3 Backend** | Listo para probar | 10/10 ✅ | `gh-release` (Z3 4.13.0), feature `smt` opt-in en el CLI |
-| **Backend C99** | Listo para probar | 23/23 ✅ | Emite C99; los tests lo compilan con `gcc`/`clang -std=c99 -Wall -Wextra -Werror` en Linux y macOS (en Windows esos tests se saltan: no hay gcc) |
-| **Backend WASM** | Listo para probar | 13/13 ✅ | WASI imports, binario válido |
-| **Backend LLVM** | Operativo ✅ (control de flujo + phi nodes + ADTs) | 0/0 | Feature `llvm`; job `llvm-test` en CI Ubuntu 22.04 + LLVM 17 |
-| **Backend SPIR-V/GPU** | Pendiente para desarrollo | 0/0 | Sin implementación |
-| **Arenas O(1)** | Listo para probar | 13/13 ✅ | Bump alloc, sub-arenas, zero-copy |
-| **Arenas Persistentes NVM** | Operativo ✅ (stub CRC64+HMAC) | 4/4 | Persistencia + integridad; sin mmap/NVM real aún |
-| **Scheduler Fibras** | Listo para probar | 6 casos C ✅ | Win32 Fibers (Windows) y `ucontext` (Linux/macOS/BSD); round-robin con cursor y `yield` que reanuda el contexto propio (verificado en `sil-rt/tests/test_fiber.c`) |
-| **Canales Lock-Free** | Listo para probar | 6 casos C ✅ | Anillo acotado con secuencia por ranura (SPSC y MPSC), memoria O(capacidad) y cero `malloc` por mensaje; verificado bajo ASan y TSan |
-| **Async I/O (io_uring/IOCP/POSIX)** | Listo para probar (runtime) | 1/1 ✅ | Por defecto `pread`/`pwrite` (POSIX) e IOCP (Windows); `io_uring` sólo con `SIL_IO_URING=1`; falta integrarlo al codegen |
-| **Capacidades (validación)** | Listo para probar | 17/17 ✅ | Permisos, expiración, firma HMAC-SHA256 |
-| **TPM 2.0** | Listo para probar (sólo Windows) | 0/0 | Módulo `m34_tpm2` bajo `#[cfg(target_os = "windows")]` (TBS); en Linux/macOS no se compila |
-| **eBPF Kernel** | Opt-in, **no verificado en CI** (stubs; hardware no verificado) | 4/4 stubs | libbpf ≥ 1.0; ningún job define `SIL_EBPF=1` (R-07); loader C sin test ejecutable |
-| **Certificaciones (EAL7/DO-178C/ASIL-D)** | 🎯 OBJETIVO | 0/0 | Objetivos de diseño |
+| **Estado Real:** **Fase 0 (Semilla)** — Frontend + IR + Intervalos + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in en el CLI) = ✅ Listo para probar | CI en `ubuntu-22.04` (fmt, clippy, tests, runtime C, smt, llvm, fuzz, reproducibilidad); binarios release en Linux/macOS/Windows | **LLVM = operativo ✅ (control de flujo + phi nodes + ADTs; job CI Ubuntu 22.04 + LLVM 17)** | eBPF = operativo en Linux con libbpf ≥ 1.0 (`SIL_EBPF=1`); stubs en modo default; io_uring opt-in (`SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | NVM = funcional ✅
 
 ---
 
@@ -38,7 +14,7 @@
 | **Crates** | 7/7 compilan |
 | **Líneas de código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** — Frontend (todas las declaraciones del EBNF) + IR + Intervalos + C99/WASM + Capacidades HMAC + TPM 2.0 + Fibras + Canales + E/S Async ✅ |
-| **Próximo hito real** | Backend SPIR-V/GPU; TPM 2.0 Linux/macOS; io_uring en codegen; certificación EAL7 |
+| **Próximo hito real** | ADTs: lowering a IR y layout C (issue #23); SPIR-V/GPU; TPM 2.0 Linux; io_uring en codegen |
 
 ---
 
@@ -261,7 +237,7 @@ round-robin con tres fibras que ceden, preservación del estado local a través 
 scheduler como no-op.
 
 El scheduler del C **emitido** es otra cosa: ejecuta cada tarea hasta retornar,
-sin cesión de control (ver `docs/AUDITORIA.md`, R-03).
+sin cesión de control (ver `docs/CAPABILITIES.md`).
 
 ### 5.2 Canales Tipados de Capacidad Acotada — Listo para probar ✅
 
@@ -440,31 +416,6 @@ Enlace directo a `.so`/`.dll`/`.dylib` vía ABI C. Sin wrappers.
 
 ---
 
-## 15. Matriz de Estado Resumida
-
-| Componente | Estado | Notas |
-|------------|--------|-------|
-| **Frontend (Lexer/Parser CNL)** | Listo para probar ✅ | 100% |
-| **Causal-IR (SSA + Invariantes SMT)** | Listo para probar ✅ | 100% |
-| **Verificador Intervalos (Rust)** | Listo para probar ✅ | 100% |
-| **Backend Z3** | Listo para probar | 0/0 | Compila con `vendored`, feature `smt` |
-| **Backend C99** | Listo para probar ✅ | 100% |
-| **Backend WASM** | Listo para probar ✅ | 100% |
-| **Backend LLVM** | Operativo ✅ (control de flujo + phi nodes + ADTs) | |
-| **Backend SPIR-V/GPU** | Pendiente para desarrollo ❌ | |
-| **Arenas / Sub-Arenas** | Listo para probar ✅ | 100% |
-| **Arenas Persistentes NVM** | Operativo ✅ (stub CRC64+HMAC) | Persistencia + integridad; sin mmap/NVM real aún |
-| **Scheduler Fibras** | Listo para probar ✅ | 6 casos C (round-robin + `yield` con estado preservado) |
-| **Canales Lock-Free** | Listo para probar ✅ | 6 casos C (FIFO, contrapresión, SPSC 200k, MPSC 4P/1C) |
-| **Capacidades (validación)** | Listo para probar ✅ | 100% |
-| **Capacidades (firma TPM)** | Listo para probar ✅ | HMAC-SHA256 implementado |
-| **TPM 2.0** | Listo para probar ✅ | Framework implementado |
-| **Z3 Backend** | Listo para probar | 0/0 | Compila con `vendored`, feature `smt` |
-| **eBPF Kernel** | Opt-in, no verificado en CI (stubs) | libbpf ≥ 1.0; sin job con `SIL_EBPF=1`; stubs en modo default |
-| **Certificaciones (EAL7/DO-178C/ASIL-D)** | 🎯 OBJETIVO | |
-
----
-
 ## Conclusión: Estado Real del Proyecto
 
 El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de intervalos, y backends C99/WASM**.
@@ -476,7 +427,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 - Backend C99 validado: los tests compilan el C emitido con `gcc`/`clang -Wall -Wextra -Werror` en Linux y macOS
 - Backend WASM binario válido con WASI
 - CLI completo (`build`, `check`, `emit-smt`, `emit-rust`, `run`, `lsp`)
-- 189 tests Rust + 0 Python + 52 casos C (319 comprobaciones) pasando; CI verde en los 3 OS (incluye fuzz y reproducibilidad)
+- 189 tests Rust + 0 Python + 52 casos C (319 comprobaciones) pasando; CI en ubuntu-22.04 (incluye fuzz y reproducibilidad)
 - Capacidades Zero-Trust con firma HMAC-SHA256
 - TPM 2.0: tipos y framework, sólo Windows (sin pruebas en hardware)
 - Scheduler de fibras cooperativas (Win32 Fibers / ucontext)
@@ -492,7 +443,7 @@ El proyecto SIL ha alcanzado **completitud del frontend, IR, verificador de inte
 |- Validación del backend LLVM en CI ✅ (job `llvm-test` Ubuntu 22.04 + LLVM 17)
 |- Certificaciones militares (objetivos de diseño)
 
-**Siguiente paso realista:** `R-01` — job de CI que compile y ejecute el C emitido de `examples/valid`, comparando `stdout` con valores esperados (hoja de ruta completa en `docs/AUDITORIA.md` §7).
+**Siguiente paso realista:** ADTs — lowering de `estructura`/`variante` a IR y layout C (hoja de ruta abierta en el issue #23 del repositorio).
 
 ---
 
