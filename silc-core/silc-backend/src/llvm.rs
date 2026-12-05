@@ -618,6 +618,11 @@ mod llvm_impl {
                         "cap_val",
                     )?;
                 }
+                // R-03b: no hay scheduler de fibras en LLVM; rechazar `(yield)`
+                // en vez de no-op silencioso (WASM ya rechaza `(yield)`).
+                Operacion::Yield => {
+                    return Err(ErrorLLVM::Llvm("yield no soportado en LLVM".into()));
+                }
                 _ => {}
             }
             Ok(())
@@ -715,5 +720,27 @@ mod llvm_impl {
             };
             Ok(self.builder.build_int_compare(pred, l, r, "cmp")?.into())
         }
+    }
+}
+
+#[cfg(all(test, feature = "llvm"))]
+mod tests {
+    use super::*;
+    use silc_causal_ir::lower::bajar_tarea;
+
+    #[test]
+    fn yield_rechazado_llvm() {
+        let prog =
+            silc_frontend::parsear("(task f (params) (returns i64) (body (yield) (return 0)))")
+                .expect("parse OK");
+        let silc_frontend::ast::Decl::Tarea(t) = &prog.defs[0] else {
+            panic!("esperaba una tarea");
+        };
+        let tarea = bajar_tarea(t).expect("lower OK");
+        let err = emitir(&tarea).expect_err("(yield) debe rechazarse en LLVM");
+        assert!(
+            err.to_string().contains("yield no soportado en LLVM"),
+            "err={err}"
+        );
     }
 }
