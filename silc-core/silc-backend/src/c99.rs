@@ -566,19 +566,14 @@ impl Emisor {
             SilType::Void => Ok("void".into()),
             SilType::USD | SilType::EUR => Ok("long long".into()),
             SilType::Nominal(nombre) => {
-                // Buscar la definición del tipo
+                // Buscar la definición del tipo; si no está disponible, usar fallback standalone
                 if let Some(ref tipos) = self.tipos_definidos {
-                    if let Some(td) = tipos.iter().find(|td| td.nombre == *nombre) {
-                        // Generar nombre del tipo C
-                        let nombre_c = format!("{}_", td.nombre);
-                        // Registrar definición si no existe
-                        return Ok(nombre_c);
+                    if let Some(_td) = tipos.iter().find(|td| td.nombre == *nombre) {
+                        return Ok(format!("{}_", nombre));
                     }
                 }
-                Err(ErrorC99::TipoNoSoportado(format!(
-                    "Tipo nominal '{}' no definido",
-                    nombre
-                )))
+                // Fallback: mismo nombre que tipo_c_standalone
+                Ok(format!("{}_", nombre))
             }
             SilType::Lista(_) | SilType::Mapa(..) | SilType::Conjunto(_) | SilType::Tupla(_) => {
                 Err(ErrorC99::TipoNoSoportado(format!(
@@ -597,7 +592,15 @@ impl Emisor {
 /// - Post: Retorna código C99 que compila con `gcc -std=c99 -Wall -Wextra -Werror`
 /// - Invariante: Cada ValueId → variable C única `v<N>` con tipo declarado
 pub fn emitir(tarea: &TareaIR) -> Result<String, ErrorC99> {
-    let mut e = Emisor::new(None);
+    emitir_con_tipos(tarea, None)
+}
+
+/// Emite C99 para una tarea con definiciones de tipos opcionales.
+pub fn emitir_con_tipos(
+    tarea: &TareaIR,
+    tipos_definidos: Option<&Vec<TipoDefinido>>,
+) -> Result<String, ErrorC99> {
+    let mut e = Emisor::new(tipos_definidos.cloned());
     let (ret_c, params_c, cuerpo, usa_bool) = emitir_def_funcion(tarea, &mut e, false)?;
 
     // --- 4. Ensamblar archivo ---
@@ -614,6 +617,21 @@ pub fn emitir(tarea: &TareaIR) -> Result<String, ErrorC99> {
     out.push_str(RUNTIME_ARENA);
     out.push_str(RUNTIME_TIPOS);
     out.push_str(RUNTIME_CONFIANZA);
+
+    // Emitir definiciones de tipos si están disponibles
+    if let Some(tipos) = tipos_definidos {
+        if !tipos.is_empty() {
+            out.push_str(
+                "
+/* --- Tipos definidos por el usuario (ADTs) --- */
+",
+            );
+            for td in tipos {
+                out.push_str(&emitir_tipo_definido_c(td)?);
+            }
+        }
+    }
+
     out.push_str(&format!(
         "\n/* Tarea SIL: {} */\n{} {}({}) {{\n(void)__arena;\n{} }}\n",
         tarea.nombre,
@@ -635,12 +653,15 @@ pub fn emitir(tarea: &TareaIR) -> Result<String, ErrorC99> {
 }
 
 /// Emite la definición C de un tipo definido por el usuario (struct, enum, union).
+/// El nombre C del tipo usa el sufijo `_` (ej. `Punto_`) para consistencia con
+/// `tipo_c_standalone` y los tipos builtin (`SilTexto_`, `SilCap_`).
 fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
     use std::fmt::Write;
     let mut s = String::new();
+    let nombre_c = format!("{}_", td.nombre);
     match &td.definicion {
         TipoDefinicion::Estructura { campos } => {
-            writeln!(s, "typedef struct {} {{", td.nombre)
+            writeln!(s, "typedef struct {} {{", nombre_c)
                 .map_err(|e| ErrorC99::Emision(e.to_string()))?;
             for c in campos {
                 let tc = tipo_c_standalone(&c.tipo)?;
@@ -651,7 +672,7 @@ fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
                 s,
                 "}} {};
 ",
-                td.nombre
+                nombre_c
             )
             .map_err(|e| ErrorC99::Emision(e.to_string()))?;
         }
@@ -670,7 +691,7 @@ fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
             )
             .map_err(|e| ErrorC99::Emision(e.to_string()))?;
 
-            writeln!(s, "typedef struct {} {{", td.nombre)
+            writeln!(s, "typedef struct {} {{", nombre_c)
                 .map_err(|e| ErrorC99::Emision(e.to_string()))?;
             writeln!(s, "    {}_tag tag;", td.nombre)
                 .map_err(|e| ErrorC99::Emision(e.to_string()))?;
@@ -693,12 +714,12 @@ fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
                 s,
                 "}} {};
 ",
-                td.nombre
+                nombre_c
             )
             .map_err(|e| ErrorC99::Emision(e.to_string()))?;
         }
         TipoDefinicion::Modelo { campos } => {
-            writeln!(s, "typedef struct {} {{", td.nombre)
+            writeln!(s, "typedef struct {} {{", nombre_c)
                 .map_err(|e| ErrorC99::Emision(e.to_string()))?;
             for c in campos {
                 let tc = tipo_c_standalone(&c.tipo)?;
@@ -709,7 +730,7 @@ fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
                 s,
                 "}} {};
 ",
-                td.nombre
+                nombre_c
             )
             .map_err(|e| ErrorC99::Emision(e.to_string()))?;
         }
