@@ -1,6 +1,6 @@
 # SIL - Semantic Intention Language
 
-**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (24 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in) ✅ | CI: **build+test pasa en ubuntu/macOS/windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM y migración = declaradas en AST, sin runtime**
+**Estado:** Fase 0 (Semilla) — **Frontend S-exp completo (25 formas, 10 BinOp, 13 TipoDato; paridad AST verificada contra CNL legacy) + IR de tareas + Intervalos (sound) + C99/WASM + Capacidades HMAC + Fibras (Win32 y ucontext) + Canales + E/S Async ✅ | Z3 (feature `smt`, opt-in) ✅ | CI: **build+test en ubuntu-22.04 (matriz ligera); binarios release en Linux/macOS/Windows** | LLVM: test pasa (job llvm-test) | SMT verifier: Verificación formal de invariantes, funciona con Z3 o backend de intervalos | eBPF e io_uring = opt-in (`SIL_EBPF=1`, `SIL_IO_URING=1`) | TPM 2.0 = sólo Windows | sub-arenas cíclicas ✅ (16 niveles, reclamo O(1)); NVM = persistencia verificable (`arena_nvm.c`, `tests_nvm`); migración = promoción de arena completa (`sil_arena_promover`), no por objeto**
 
 Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiempo de compilación. Elimina corrupción de memoria, desbordamientos de búfer, condiciones de carrera y comportamientos no definidos directamente durante la fase de compilación.
 
@@ -14,7 +14,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 | **Crates** | 7/7 compilan |
 | **Líneas código** | ~15,000 Rust |
 | **Estado real** | **Fase 0 (Semilla)** |
-| **Próximo hito** | `R-03`: decisión explícita sobre fibras en C (implementar ucontext/Fibers con shim, o renombrar a «tareas secuenciales»), en `docs/AUDITORIA.md` §7 |
+| **Próximo hito** | ADTs: lowering `estructura`/`variante` a struct + union etiquetada (pattern matching ya parseado), en `docs/AUDITORIA.md` P1 |
 
 ---
 
