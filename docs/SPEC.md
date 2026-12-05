@@ -19,7 +19,7 @@ Este documento describe **qué está implementado y funcional** en SIL v2.0.0 (p
 | CLI (`silc`) | Listo para probar | 6 comandos: check, build, emit-smt, emit-rust, run, lsp |
 | LSP Server | Listo para probar | `silc lsp`: JSON-RPC sobre stdio, diagnósticos y completion |
 | VS Code Extension | Listo para probar | Cliente LSP + comandos `sil.compile`/`sil.verify`; falta `.vsix` |
-| Tests | Listo para probar | 188 Rust + 0 Python + 52 C |
+| Tests | Listo para probar | 189 Rust + 0 Python + 52 C |
 
 **Pendiente para desarrollo:** Codegen de servicios/red, arenas persistentes NVM,
 migración de esquemas lazy, SPIR-V/GPU, eBPF (opt-in `SIL_EBPF=1`; la rama
@@ -310,7 +310,7 @@ Conteo generado con `python3 scripts/test_counts.py`; la CI ejecuta
 <!-- generado-por: scripts/test_counts.py -->
 | Crate | Tests |
 |---|---|
-| `silc-backend` | 35 |
+| `silc-backend` | 36 |
 | `silc-causal-ir` | 32 |
 | `silc-cli` | 26 |
 | `silc-contracts` | 17 |
@@ -318,7 +318,7 @@ Conteo generado con `python3 scripts/test_counts.py`; la CI ejecuta
 | `silc-runtime` | 16 |
 | `silc-test` | 41 |
 | `sil-rt (C, casos)` | 52 |
-| **Total** | **240** |
+| **Total** | **241** |
 <!-- /generado -->
 
 ---
