@@ -140,7 +140,7 @@ También: un fichero **vacío** consumía 64 KiB de arena y un error de lectura 
 |---|---|---|---|---|
 | **R-01** | Alta | Los tests de `silc-backend` validan **subcadenas** del C emitido, no comportamiento. Un cambio que rompa la semántica (p. ej. `goto` mal emitido) puede pasar los tests | `silc-backend/src/c99.rs:1232,1312-1314` | Compilar **y ejecutar** los `.c` generados en CI y comparar `stdout` con valores esperados (los tests C nuevos ya dan el andamiaje) |
 | **R-02** | Alta | El codegen no tiene sentencia `cerrar canal` ni liberación por alcance: un bucle que crea canales agota el pool de 16 (`SIL_CANALES_MAX_`). Se añadió `sil_canal_destruir_` y el reciclaje en `crear`, pero nadie lo emite | `c99.rs` (`Operacion::CrearCanal`), runtime: `SIL_CANALES_MAX_ 16` | Nueva operación de IR `CerrarCanal` + lowering + emisión al salir de la tarea; criterio de aceptación: programa con 1.000 canales en bucle que termina |
-| **R-03** | Resuelto (R-03b) | Scheduler de fibras en C emitido implementado: `(yield)`->`Operacion::Yield`->`sil_fibra_yield();`; `sil-rt/src/fiber.c`; `sil_sched_crear(1)`/`sil_sched_spawn`/`sil_sched_ejecutar`/`sil_sched_destruir`; round-robin; `(yield)` no termina tarea; no standalone; `CerrarCanal` no desbloquea | `c99.rs`, `sil-rt/src/fiber.c`, `sil-rt/include/sil_fiber.h` | R-03b-1a1/1a2 (+1a3/1a4 tests); ver SPEC-v2 `(yield)`. WASM rechaza `(yield)`; `silc-cli` no `--target llvm`; LLVM sin test `(yield)`. |
+| **R-03** | Resuelto (R-03b) | Scheduler de fibras en C emitido implementado: `(yield)`->`Operacion::Yield`->`sil_fibra_yield();`; `sil-rt/src/fiber.c`; `sil_sched_crear(1)`/`sil_sched_spawn`/`sil_sched_ejecutar`/`sil_sched_destruir`; round-robin; `(yield)` no termina tarea; no standalone; `CerrarCanal` no desbloquea | `c99.rs`, `sil-rt/src/fiber.c`, `sil-rt/include/sil_fiber.h` | R-03b-1a1/1a2 (+1a3/1a4 tests); ver SPEC-v2 `(yield)`. WASM rechaza `(yield)`; `silc-cli` no `--target llvm`; LLVM rechaza `(yield)` (`yield no soportado en LLVM`); test `yield_rechazado_llvm`. |
 | **R-04** | Media | `validar cap` emite `sil_cap_validar_(&t, 0, 0)`: no verifica el binding al recurso ni los permisos, solo integridad y expiración | `c99.rs:987` | Emitir el recurso y el permiso declarados en la tarea |
 | **R-05** | Media | El resultado de `ValidarCapacidad` no se usa: una capacidad inválida no detiene la ejecución | `c99.rs` | Emitir `if (!válida) { error; return; }` |
 | **R-06** | Media | `silc build --target wasm` importa `sil.memory` y WASI, pero no hay pruebas de ejecución del módulo (solo validez estructural) | `wasm.rs`, tests | Ejecutar en `wasmtime`/`node` en CI |
@@ -217,7 +217,7 @@ Ninguna de estas brechas se puede cerrar «de una vez»: cada una necesita dise�
 
 ### P1 — completar el lenguaje (2–3 semanas)
 4. [x] **R-02**: `(close-chan CANAL)` + IR `CerrarCanal`; el C99 emite `sil_canal_destruir_` y recicla la ranura. Aceptación: `mil_canales_se_cierran` (1.000 canales creados/cerrados); el runtime C ya tiene test de reciclaje. WASM no-op documentado.
-5. **R-03**: resuelto (R-03b): fibras reales en C emitido + `(yield)`; WASM rechaza; LLVM no verificado. Ver SPEC-v2.
+5. **R-03**: resuelto (R-03b): fibras reales en C emitido + `(yield)`; WASM rechaza; LLVM rechaza `(yield)`. Ver SPEC-v2.
 6. **ADTs**: lowering `estructura`/`variante` → struct + union etiquetada, con pattern matching ya parseado.
 7. **R-06**: ejecutar WASM en Node en CI (Node ya está en el runner).
 
