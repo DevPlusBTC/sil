@@ -119,15 +119,30 @@ static void yield_sin_scheduler_es_noop(void) {
     ST_CHECK(1);
 }
 
-static void spawn_durante_ejecucion_se_rechaza(void) {
-    /* Contrato documentado: no se puede registrar trabajo con el scheduler
-     * corriendo (evita carreras en la lista de fibras). */
+/* Una fibra puede registrar trabajo mientras el scheduler corre: el spawn se
+ * difiere al buzon y el hijo corre en la misma llamada a `sil_sched_ejecutar`. */
+static SilScheduler *sched_para_hijos;
+
+static void fibra_hijo(void *arg) { trazar((char)(uintptr_t)arg); }
+
+static void fibra_padre(void *arg) {
+    (void)arg;
+    trazar('P');
+    if (!sil_sched_spawn(sched_para_hijos, fibra_hijo, (void *)(uintptr_t)'H'))
+        trazar('!');
+    sil_fibra_yield();
+    trazar('p');
+}
+
+static void spawn_desde_fibra_se_ejecuta(void) {
     SilScheduler *s = sil_sched_crear(1);
     ST_CHECK(s != NULL);
+    sched_para_hijos = s;
     limpiar_traza();
-    sil_sched_spawn(s, fibra_simple, (void *)(uintptr_t)'X');
+    ST_CHECK(sil_sched_spawn(s, fibra_padre, 0));
     sil_sched_ejecutar(s);
-    ST_CHECK_STR(traza, "X");
+    ST_CHECK(strchr(traza, 'H') != NULL); /* el hijo se ejecuto */
+    ST_CHECK(strchr(traza, '!') == NULL); /* el spawn no fue rechazado */
     sil_sched_destruir(s);
 }
 
@@ -137,6 +152,6 @@ int main(void) {
     ST_CASO(yield_preserva_estado_local);
     ST_CASO(muchas_fibras);
     ST_CASO(yield_sin_scheduler_es_noop);
-    ST_CASO(spawn_durante_ejecucion_se_rechaza);
+    ST_CASO(spawn_desde_fibra_se_ejecuta);
     ST_FIN();
 }

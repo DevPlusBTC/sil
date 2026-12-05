@@ -63,6 +63,9 @@ struct SilScheduler {
     FibraControl_ *cabeza;
     FibraControl_ *cola;
     FibraControl_ *cursor;   /* siguiente fibra a considerar (round-robin) */
+    FibraControl_ *pend_cabeza; /* buzon de spawn mientras se ejecuta */
+    FibraControl_ *pend_cola;
+    unsigned n_pendientes;
 #if defined(_WIN32)
     FibraHandle_ sched_fiber;
     int hilo_convertido;
@@ -136,18 +139,29 @@ SilScheduler *sil_sched_crear(unsigned n_hilos_os) {
     return s;
 }
 
+static void liberar_fibra(FibraControl_ *c) {
+#if defined(_WIN32)
+    if (c->handle) DeleteFiber(c->handle);
+#else
+    free(c->stack);
+#endif
+    free(c);
+}
+
 void sil_sched_destruir(SilScheduler *s) {
     FibraControl_ *c;
     if (!s) return;
     c = s->cabeza;
     while (c) {
         FibraControl_ *nx = c->siguiente;
-#if defined(_WIN32)
-        if (c->handle) DeleteFiber(c->handle);
-#else
-        free(c->stack);
-#endif
-        free(c);
+        liberar_fibra(c);
+        c = nx;
+    }
+    /* Fibras registradas durante la ultima ejecucion y nunca adoptadas. */
+    c = s->pend_cabeza;
+    while (c) {
+        FibraControl_ *nx = c->siguiente;
+        liberar_fibra(c);
         c = nx;
     }
 #if defined(_WIN32)
@@ -163,8 +177,10 @@ void sil_sched_destruir(SilScheduler *s) {
 bool sil_sched_spawn(SilScheduler *s, void (*entrada)(void *), void *arg) {
     FibraControl_ *fc;
     if (!s || !entrada) return false;
-    if (s->n_fibras >= SIL_FIBRA_MAX) return false;
-    if (s->en_ejecucion) return false;
+    if (s->n_fibras + s->n_pendientes >= SIL_FIBRA_MAX) return false;
+    /* Con el scheduler corriendo solo registra trabajo una fibra suya; otro
+     * hilo se rechaza porque el scheduler es por hilo (M:N sigue pendiente). */
+    if (s->en_ejecucion && sched_actual_tls != s) return false;
 
     fc = (FibraControl_ *)calloc(1, sizeof(FibraControl_));
     if (!fc) return false;
@@ -207,6 +223,17 @@ bool sil_sched_spawn(SilScheduler *s, void (*entrada)(void *), void *arg) {
 #endif
 
     fc->siguiente = 0;
+    if (s->en_ejecucion) {
+        /* Diferido: la lista activa no se toca hasta el siguiente turno. */
+        if (s->pend_cola) {
+            s->pend_cola->siguiente = fc;
+        } else {
+            s->pend_cabeza = fc;
+        }
+        s->pend_cola = fc;
+        s->n_pendientes++;
+        return true;
+    }
     if (s->cola) {
         s->cola->siguiente = fc;
     } else {
@@ -216,6 +243,22 @@ bool sil_sched_spawn(SilScheduler *s, void (*entrada)(void *), void *arg) {
     s->cola = fc;
     s->n_fibras++;
     return true;
+}
+
+/* Incorpora al anillo las fibras registradas mientras el scheduler corria. */
+static void adoptar_pendientes(SilScheduler *s) {
+    if (!s->pend_cabeza) return;
+    if (s->cola) {
+        s->cola->siguiente = s->pend_cabeza;
+    } else {
+        s->cabeza = s->pend_cabeza;
+        s->cursor = s->pend_cabeza;
+    }
+    s->cola = s->pend_cola;
+    s->n_fibras += s->n_pendientes;
+    s->pend_cabeza = 0;
+    s->pend_cola = 0;
+    s->n_pendientes = 0;
 }
 
 /* Siguiente fibra lista en orden circular a partir del cursor. */
@@ -240,8 +283,10 @@ void sil_sched_ejecutar(SilScheduler *s) {
     s->en_ejecucion = 1;
     sched_actual_tls = s;
 
-    while (s->finalizadas < s->n_fibras) {
-        FibraControl_ *elegida = siguiente_lista(s);
+    while (s->finalizadas < s->n_fibras || s->n_pendientes > 0) {
+        FibraControl_ *elegida;
+        adoptar_pendientes(s);
+        elegida = siguiente_lista(s);
         if (!elegida) break;
         fibra_actual_tls = elegida;
 #if defined(_WIN32)
