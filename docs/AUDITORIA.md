@@ -143,7 +143,7 @@ También: un fichero **vacío** consumía 64 KiB de arena y un error de lectura 
 | **R-03** | Resuelto (R-03b) | Scheduler de fibras en C emitido implementado: `(yield)`->`Operacion::Yield`->`sil_fibra_yield();`; `sil-rt/src/fiber.c`; `sil_sched_crear(1)`/`sil_sched_spawn`/`sil_sched_ejecutar`/`sil_sched_destruir`; round-robin; `(yield)` no termina tarea; no standalone; `CerrarCanal` no desbloquea | `c99.rs`, `sil-rt/src/fiber.c`, `sil-rt/include/sil_fiber.h` | R-03b-1a1/1a2 (+1a3/1a4 tests); ver SPEC-v2 `(yield)`. WASM rechaza `(yield)`; `silc-cli` no `--target llvm`; LLVM rechaza `(yield)` (`yield no soportado en LLVM`); test `yield_rechazado_llvm`. |
 | **R-04** | Media | `validar cap` emite `sil_cap_validar_(&t, 0, 0)`: no verifica el binding al recurso ni los permisos, solo integridad y expiración | `c99.rs:987` | Emitir el recurso y el permiso declarados en la tarea |
 | **R-05** | Media | El resultado de `ValidarCapacidad` no se usa: una capacidad inválida no detiene la ejecución | `c99.rs` | Emitir `if (!válida) { error; return; }` |
-| **R-06** | Media | `silc build --target wasm` importa `sil.memory` y WASI, pero no hay pruebas de ejecución del módulo (solo validez estructural) | `wasm.rs`, tests | Ejecutar en `wasmtime`/`node` en CI |
+| **R-06** | Media | `silc build --target wasm` importa `sil.memory` y WASI, pero **Resuelto (R-06)**: prueba de ejecución `silc-backend/tests/wasm.rs` (`node`, `sil.memory`, WASI `wasi_snapshot_preview1`, `proc_exit`/`fd_write`, `RESULT=0`; falla si no hay `node`, no se salta); `wasmparser` validez | `wasm.rs`, tests | Ejecutar en `wasmtime`/`node` en CI |
 | **R-07** | Media | La rama eBPF nunca se compila en CI (los jobs instalan `libbpf-dev` pero no definen `SIL_EBPF=1`) y está escrita contra libbpf 0.x | `.github/workflows/rust.yml`, `sil-rt/src/ebpf_linux.c` | Job opt-in con libbpf 1.x y API actualizada |
 | **R-08** | Media | `Scheduler::spawn` es `unsafe` y el scheduler rechaza `spawn` mientras ejecuta: no hay cola segura para M:N | `silc-runtime/src/lib.rs` | Cola MPSC (ya verificada) como buzón de spawn |
 | **R-09** | Baja | `sil_arena_promover` promueve **la arena completa**, no el objeto `(ptr, tamanio)`; el nombre `migrar_cero_costo` sugiere migración de esquemas | `arena.c`, whitepaper §4.1 | Renombrar a `sil_arena_absorber` o implementar promoción por objeto con copia medida |
@@ -219,7 +219,7 @@ Ninguna de estas brechas se puede cerrar «de una vez»: cada una necesita dise�
 4. [x] **R-02**: `(close-chan CANAL)` + IR `CerrarCanal`; el C99 emite `sil_canal_destruir_` y recicla la ranura. Aceptación: `mil_canales_se_cierran` (1.000 canales creados/cerrados); el runtime C ya tiene test de reciclaje. WASM no-op documentado.
 5. **R-03**: resuelto (R-03b): fibras reales en C emitido + `(yield)`; WASM rechaza; LLVM rechaza `(yield)`. Ver SPEC-v2.
 6. **ADTs**: lowering `estructura`/`variante` → struct + union etiquetada, con pattern matching ya parseado.
-7. **R-06**: ejecutar WASM en Node en CI (Node ya está en el runner).
+7. [x] **R-06**: WASM ejecutado en Node (`silc-backend/tests/wasm.rs`), no solo estructural.
 
 ### P2 — ambición (meses)
 8. Servicios/red con colas por conexión (reutilizando el anillo verificado).
