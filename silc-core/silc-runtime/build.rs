@@ -1,23 +1,30 @@
 //! Build script: compila sil-rt/*.c con flags deterministas.
 
 fn main() {
+    let target = std::env::var("TARGET").unwrap_or_default();
+
     let mut build = cc::Build::new();
-    build
-        .files([
-            "../sil-rt/src/arena.c",
-            "../sil-rt/src/arena_nvm.c",
-            "../sil-rt/src/cap.c",
-            "../sil-rt/src/channel.c",
-            "../sil-rt/src/fiber.c",
-            "../sil-rt/src/aio.c",
-            "../sil-rt/src/ebpf.c",
-            "../sil-rt/src/sil_servicio.c",
-            "../sil-rt/src/sil_hmac.c",
-        ])
+    let mut files = vec![
+        "../sil-rt/src/arena.c",
+        "../sil-rt/src/arena_nvm.c",
+        "../sil-rt/src/cap.c",
+        "../sil-rt/src/channel.c",
+        "../sil-rt/src/fiber.c",
+        "../sil-rt/src/aio.c",
+        "../sil-rt/src/ebpf.c",
+        "../sil-rt/src/sil_servicio.c",
+        "../sil-rt/src/sil_hmac.c",
+    ];
+
+    // sched_mn.c solo en POSIX (requiere pthreads + C11 atomics)
+    if !target.contains("msvc") && !target.contains("windows") {
+        files.push("../sil-rt/src/sched_mn.c");
+    }
+
+    build.files(files)
         .include("../sil-rt/include")
         .warnings(false);
 
-    let target = std::env::var("TARGET").unwrap_or_default();
     // io_uring y eBPF son opt-in: `SIL_IO_URING=1` / `SIL_EBPF=1` al compilar.
     // Requieren liburing-dev / libbpf-dev; sin ellas el runtime usa
     // pread/pwrite y stubs de eBPF, así el build no depende de headers extra.

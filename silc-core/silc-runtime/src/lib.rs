@@ -46,6 +46,13 @@ extern "C" {
     pub fn sil_sched_ejecutar(s: *mut SilScheduler);
     pub fn sil_fibra_yield();
 
+    // Scheduler M:N (work-stealing, multi-worker)
+    pub fn sil_sched_mn_crear(cfg: *const SilSchedMNConfig) -> *mut SilSchedMN;
+    pub fn sil_sched_mn_destruir(s: *mut SilSchedMN);
+    pub fn sil_sched_mn_encolar(s: *mut SilSchedMN, func: extern "C" fn(*mut c_void), arg: *mut c_void) -> c_int;
+    pub fn sil_sched_mn_esperar(s: *mut SilSchedMN);
+    pub fn sil_sched_mn_detener(s: *mut SilSchedMN);
+
     // SPSC Channel (Single-Producer, Single-Consumer)
     pub fn sil_channel_crear(arena: *mut SilArena, capacidad_inicial: size_t) -> *mut SilChannel;
     pub fn sil_channel_destruir(canal: *mut SilChannel);
@@ -259,6 +266,21 @@ pub struct SilConexion {
     pub puerto: i32,
 }
 
+/* Scheduler M:N (work-stealing) - tipos opacos y configuración. */
+pub type SilSchedMN = c_void;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SilSchedMNConfig {
+    pub n_workers: u32,
+    pub deque_capacidad: u32,
+    pub flags: u32,
+}
+
+/* Flags de configuración M:N */
+pub const SIL_SCHED_FLAG_AFINIDAD: u32 = 1 << 0;
+pub const SIL_SCHED_FLAG_STEAL: u32 = 1 << 1;
+
 pub type SilServicio = c_void;
 
 #[cfg(target_os = "windows")]
@@ -353,6 +375,60 @@ impl Drop for Scheduler {
     fn drop(&mut self) {
         if !self.inner.is_null() {
             unsafe { sil_sched_destruir(self.inner) };
+            self.inner = std::ptr::null_mut();
+        }
+    }
+}
+
+/// Scheduler M:N (work-stealing, multi-worker)
+pub struct SchedulerMN {
+    inner: *mut SilSchedMN,
+}
+
+impl SchedulerMN {
+    /// Crea un nuevo scheduler M:N con work-stealing.
+    ///
+    /// # Contrato
+    /// - Pre: `n_workers` = 0 usa nproc; `deque_capacidad` = 0 usa 1024
+    /// - Post: Retorna SchedulerMN con workers iniciados
+    pub fn nuevo(n_workers: u32, deque_capacidad: u32, flags: u32) -> Result<Self, &'static str> {
+        let cfg = SilSchedMNConfig {
+            n_workers,
+            deque_capacidad,
+            flags,
+        };
+        let ptr = unsafe { sil_sched_mn_crear(&cfg) };
+        require_non_null(ptr, "sil_sched_mn_crear falló");
+        Ok(Self { inner: ptr })
+    }
+
+    /// Encola trabajo en el scheduler M:N.
+    ///
+    /// # Contrato
+    /// - Pre: `func` no es null
+    /// - Post: Retorna 1 si encolado exitosamente, 0 si falló, -3 si no soportado
+    pub fn encolar(&mut self, func: extern "C" fn(*mut c_void), arg: *mut c_void) -> i32 {
+        require_non_null(self.inner, "scheduler M:N nulo");
+        unsafe { sil_sched_mn_encolar(self.inner, func, arg) }
+    }
+
+    /// Espera a que se completen todas las tareas encoladas.
+    pub fn esperar(&mut self) {
+        require_non_null(self.inner, "scheduler M:N nulo");
+        unsafe { sil_sched_mn_esperar(self.inner) }
+    }
+
+    /// Detiene el scheduler (no acepta más trabajo, drena y apaga workers).
+    pub fn detener(&mut self) {
+        require_non_null(self.inner, "scheduler M:N nulo");
+        unsafe { sil_sched_mn_detener(self.inner) }
+    }
+}
+
+impl Drop for SchedulerMN {
+    fn drop(&mut self) {
+        if !self.inner.is_null() {
+            unsafe { sil_sched_mn_destruir(self.inner) };
             self.inner = std::ptr::null_mut();
         }
     }
