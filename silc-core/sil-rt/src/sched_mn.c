@@ -23,9 +23,9 @@ void sil_sched_mn_destruir(SilSchedMN *s) {
     (void)s;
 }
 
-bool sil_sched_mn_encolar(SilSchedMN *s, SilTrabajoFn fn, void *arg) {
+int sil_sched_mn_encolar(SilSchedMN *s, void (*fn)(void *), void *arg) {
     (void)s; (void)fn; (void)arg;
-    return false;
+    return 0;
 }
 
 void sil_sched_mn_esperar(SilSchedMN *s) {
@@ -354,24 +354,24 @@ void sil_sched_mn_destruir(SilSchedMN *s) {
     free(s);
 }
 
-bool sil_sched_mn_encolar(SilSchedMN *s, SilTrabajoFn fn, void *arg) {
-    if (!s || atomic_load_explicit(&s->detenido, memory_order_acquire)) return false;
+int sil_sched_mn_encolar(SilSchedMN *s, void (*fn)(void *), void *arg) {
+    if (!s || atomic_load_explicit(&s->detenido, memory_order_acquire)) return 0;
     void *item = empaquetar_trabajo(fn, arg);
-    if (!item) return false;
+    if (!item) return 0;
 
     /* Buscar worker local via TLS (simplificado: round-robin estático) */
     static _Atomic(unsigned) next_worker = 0;
     unsigned w = atomic_fetch_add_explicit(&next_worker, 1, memory_order_relaxed) % s->n_workers;
 
-    if (deque_push_bottom(&s->workers[w].deque, item)) return true;
+    if (deque_push_bottom(&s->workers[w].deque, item)) return 1;
 
     /* Deque local lleno: cola global */
     if (mpsc_push(&s->cola_global, fn, arg)) {
         free(item);
-        return true;
+        return 1;
     }
     free(item);
-    return false;
+    return 0;
 }
 
 void sil_sched_mn_esperar(SilSchedMN *s) {
