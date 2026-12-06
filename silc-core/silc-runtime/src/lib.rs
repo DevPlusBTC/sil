@@ -49,7 +49,11 @@ extern "C" {
     // Scheduler M:N (work-stealing, multi-worker)
     pub fn sil_sched_mn_crear(cfg: *const SilSchedMNConfig) -> *mut SilSchedMN;
     pub fn sil_sched_mn_destruir(s: *mut SilSchedMN);
-    pub fn sil_sched_mn_encolar(s: *mut SilSchedMN, func: extern "C" fn(*mut c_void), arg: *mut c_void) -> c_int;
+    pub fn sil_sched_mn_encolar(
+        s: *mut SilSchedMN,
+        func: extern "C" fn(*mut c_void),
+        arg: *mut c_void,
+    ) -> c_int;
     pub fn sil_sched_mn_esperar(s: *mut SilSchedMN);
     pub fn sil_sched_mn_detener(s: *mut SilSchedMN);
 

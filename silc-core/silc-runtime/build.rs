@@ -21,7 +21,8 @@ fn main() {
         files.push("../sil-rt/src/sched_mn.c");
     }
 
-    build.files(files)
+    build
+        .files(files)
         .include("../sil-rt/include")
         .warnings(false);
 
