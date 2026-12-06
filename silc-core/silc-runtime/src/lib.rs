@@ -407,7 +407,11 @@ impl SchedulerMN {
     /// # Contrato
     /// - Pre: `func` no es null
     /// - Post: Retorna 1 si encolado exitosamente, 0 si falló, -3 si no soportado
-    pub fn encolar(&mut self, func: extern "C" fn(*mut c_void), arg: *mut c_void) -> i32 {
+    ///
+    /// # Safety
+    /// `func` debe ser un puntero de función válido con convención C; el scheduler
+    /// lo invocará desde hilos de trabajo arbitrarios.
+    pub unsafe fn encolar(&mut self, func: extern "C" fn(*mut c_void), arg: *mut c_void) -> i32 {
         require_non_null(self.inner, "scheduler M:N nulo");
         unsafe { sil_sched_mn_encolar(self.inner, func, arg) }
     }
