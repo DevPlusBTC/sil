@@ -144,10 +144,27 @@ extern "C" {
     pub fn sil_servicio_fd(servicio: *const SilServicio) -> SilSocketFd;
     pub fn sil_servicio_activo(servicio: *const SilServicio) -> bool;
     pub fn sil_servicio_detener(servicio: *mut SilServicio);
-    pub fn sil_servicio_iniciar_loop(servicio: *mut SilServicio, sched: *mut SilScheduler, aio_ctx: *mut SilAioCtx, arena: *mut SilArena, usa_sched_mn: c_int) -> c_int;
+    pub fn sil_servicio_iniciar_loop(
+        servicio: *mut SilServicio,
+        sched: *mut SilScheduler,
+        aio_ctx: *mut SilAioCtx,
+        arena: *mut SilArena,
+        usa_sched_mn: c_int,
+    ) -> c_int;
     pub fn sil_servicio_registrar_handler(evento: *const c_char, handler: *mut c_void) -> c_int;
-    pub fn sil_servicio_enviar(conn: *mut SilConexion, arena: *mut SilArena, cap: *mut SilCapacidadC, datos: *const c_void, len: size_t) -> c_int;
-    pub fn sil_servicio_recibir(conn: *mut SilConexion, arena: *mut SilArena, cap: *mut SilCapacidadC, salida: *mut SilTexto_) -> c_int;
+    pub fn sil_servicio_enviar(
+        conn: *mut SilConexion,
+        arena: *mut SilArena,
+        cap: *mut SilCapacidadC,
+        datos: *const c_void,
+        len: size_t,
+    ) -> c_int;
+    pub fn sil_servicio_recibir(
+        conn: *mut SilConexion,
+        arena: *mut SilArena,
+        cap: *mut SilCapacidadC,
+        salida: *mut SilTexto_,
+    ) -> c_int;
     pub fn sil_servicio_cerrar_conexion(conn: *mut SilConexion);
 }
 

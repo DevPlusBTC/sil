@@ -971,7 +971,8 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         } else {
             /* Usar scheduler M:N cuando hay handlers de red */
             main_body.push_str("SilSchedMNConfig sil_sched_cfg_ = { .n_workers = 0, .deque_capacidad = 1024, .flags = 1 /* SIL_SCHED_FLAG_STEAL */ };\n");
-            main_body.push_str("SilSchedMN *sil_sched_mn_ = sil_sched_mn_crear(&sil_sched_cfg_);\n");
+            main_body
+                .push_str("SilSchedMN *sil_sched_mn_ = sil_sched_mn_crear(&sil_sched_cfg_);\n");
         }
 
         main_body.push_str("sil_aio_ctx_ = sil_aio_ctx_crear();\n");
@@ -979,7 +980,10 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         /* Registrar handlers de servicio */
         for h in &programa.manejadores {
             let handler_fn = format!("__handler_{}", h.evento);
-            main_body.push_str(&format!("sil_servicio_registrar_handler(\"{}\", (void(*)(SilHandlerContext*)){});\n", h.evento, handler_fn));
+            main_body.push_str(&format!(
+                "sil_servicio_registrar_handler(\"{}\", (void(*)(SilHandlerContext*)){});\n",
+                h.evento, handler_fn
+            ));
         }
 
         /* Iniciar loop de servicio: registra accept async y prepara dispatch */
