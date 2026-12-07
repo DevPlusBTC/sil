@@ -45,6 +45,20 @@ typedef struct {
     int puerto;              // Puerto del cliente
 } SilConexion;
 
+/* Contexto de ejecución de un handler por conexión.
+ * Se pasa al callback del handler para acceder a la conexión, arena, AIO, etc. */
+typedef struct {
+    SilSocketFd fd;              // FD del cliente
+    char ip[46];                 // IP del cliente
+    int puerto;                  // Puerto del cliente
+    struct SilArena *arena;      // Arena para asignaciones del handler
+    struct SilAioCtx *aio_ctx;   // Contexto AIO para I/O async
+    SilConexion *conn;           // Puntero a la conexión
+    const char *evento;          // Nombre del evento que disparó el handler
+    void *user_data;             // Puntero a scheduler (legacy o M:N)
+    bool usa_sched_mn;           // true si usa Scheduler M:N, false si legacy
+} SilHandlerContext;
+
 /* Crea e inicializa un servicio TCP (socket + bind + listen).
  * Retorna puntero a SilServicio (opaco) o NULL en error.
  * El llamador debe llamar a sil_servicio_detener() para liberar. */
