@@ -909,7 +909,6 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
     if con_main && !programa.manejadores.is_empty() {
         out.push_str("\n/* --- Handlers de servicio --- */\n");
         for h in &programa.manejadores {
-            let handler_fn = format!("__handler_{}", h.evento);
             let tarea_handler = tareas.iter().find(|t| t.nombre == h.tarea_handler);
             if let Some(th) = tarea_handler {
                 /* Hay una tarea handler: llamar a la función de la tarea. */
