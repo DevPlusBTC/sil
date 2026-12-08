@@ -12,7 +12,7 @@
 //! - Arenas: cada tarea recibe `SilArena* __arena`; asignaciones vía bump alloc.
 
 use silc_causal_ir::nodes::{
-    Bloque, Constante, OpArit, OpCmp, Operacion, Permiso, ProgramaIR, SilType, TareaIR, Terminador,
+    Bloque, Constante, ManejadorEventoIR, OpArit, OpCmp, Operacion, Permiso, ProgramaIR, SilType, TareaIR, Terminador,
     TipoDefinicion, TipoDefinido, ValueId,
 };
 use silc_contracts::*;
@@ -592,13 +592,15 @@ impl Emisor {
 /// - Post: Retorna código C99 que compila con `gcc -std=c99 -Wall -Wextra -Werror`
 /// - Invariante: Cada ValueId → variable C única `v<N>` con tipo declarado
 pub fn emitir(tarea: &TareaIR) -> Result<String, ErrorC99> {
-    emitir_con_tipos(tarea, None)
+    emitir_con_tipos(tarea, None, &[])
 }
 
 /// Emite C99 para una tarea con definiciones de tipos opcionales.
+/// Si `manejadores` no está vacío, incluye headers de servicio/AIO/scheduler.
 pub fn emitir_con_tipos(
     tarea: &TareaIR,
     tipos_definidos: Option<&Vec<TipoDefinido>>,
+    manejadores: &[ManejadorEventoIR],
 ) -> Result<String, ErrorC99> {
     let mut e = Emisor::new(tipos_definidos.cloned());
     let (ret_c, params_c, cuerpo, usa_bool) = emitir_def_funcion(tarea, &mut e, false)?;
@@ -617,6 +619,14 @@ pub fn emitir_con_tipos(
     out.push_str(RUNTIME_ARENA);
     out.push_str(RUNTIME_TIPOS);
     out.push_str(RUNTIME_CONFIANZA);
+
+    // Incluir headers de servicio/AIO/scheduler cuando hay handlers
+    if !manejadores.is_empty() {
+        out.push_str("#include \"sil_servicio.h\"\n");
+        out.push_str("#include \"sil_aio.h\"\n");
+        out.push_str("#include \"sil_sched.h\"\n");
+        out.push_str("#include \"sil_sched_mn.h\"\n");
+    }
 
     // Emitir definiciones de tipos si están disponibles
     if let Some(tipos) = tipos_definidos {

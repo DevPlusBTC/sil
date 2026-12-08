@@ -305,9 +305,10 @@ fn compilar_archivo(path: &Path, smt_timeout: u64) -> Result<Compilado> {
 fn emitir_c99(
     tarea: &silc_causal_ir::nodes::TareaIR,
     tipos_definidos: Option<&Vec<silc_causal_ir::nodes::TipoDefinido>>,
+    manejadores: &[silc_causal_ir::nodes::ManejadorEventoIR],
     out: &Path,
 ) -> Result<()> {
-    let c = silc_backend::c99::emitir_con_tipos(tarea, tipos_definidos)
+    let c = silc_backend::c99::emitir_con_tipos(tarea, tipos_definidos, manejadores)
         .map_err(|e| miette::miette!("error C99: {e}"))?;
     std::fs::write(out, c)
         .into_diagnostic()
@@ -416,7 +417,7 @@ fn main() -> Result<()> {
                 match target.as_str() {
                     "c99" => {
                         if prog.tareas.len() == 1 && prog.servicio_nombre.is_none() {
-                            emitir_c99(&prog.tareas[0], Some(&prog.tipos_definidos), &out)?;
+                            emitir_c99(&prog.tareas[0], Some(&prog.tipos_definidos), &prog.manejadores, &out)?;
                         } else {
                             emitir_programa_c99(&prog, &out)?;
                         }
@@ -506,6 +507,7 @@ fn main() -> Result<()> {
                     let c = silc_backend::c99::emitir_con_tipos(
                         &prog.tareas[0],
                         Some(&prog.tipos_definidos),
+                        &prog.manejadores,
                     )
                     .map_err(|e| miette::miette!("error C99: {e}"))?;
                     ejecutar_c99_binario(&c)?;
@@ -577,7 +579,7 @@ mod tests {
         let src = "(task f (params) (returns i64) (body (return 1)))";
         let ir = ir_de(src);
         let tmp = std::env::temp_dir().join("sil_test_build.c");
-        emitir_c99(&ir, None, &tmp).unwrap();
+        emitir_c99(&ir, None, &[], &tmp).unwrap();
         assert!(tmp.exists());
         let _ = std::fs::remove_file(tmp);
     }
