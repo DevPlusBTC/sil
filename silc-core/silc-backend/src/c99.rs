@@ -959,55 +959,67 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
                 return Err(ErrorC99::TipoNoSoportado(format!("{otro:?}")));
             }
         };
-        /* Main con servicio: inicializa arena, servicio, AIO, scheduler M:N o legacy,
+        /* Main: siempre inicializa arena y llama sil_servicio_init/fini.
+         * Si hay servicio (red o handlers), también inicializa AIO, scheduler M:N o legacy,
          * registra handlers, inicia loop de aceptación, ejecuta scheduler. */
         let mut main_body = String::new();
+
+        let tiene_servicio = programa.red.is_some() || !programa.manejadores.is_empty();
+
+        /* sil_servicio_init/fini siempre se llaman (no-op si no hay servicio). */
         main_body.push_str("sil_servicio_init();\n");
 
-        /* Crear contexto AIO para I/O async */
-        main_body.push_str("SilAioCtx *sil_aio_ctx_ = sil_aio_ctx_crear();\n");
-        if programa.manejadores.is_empty() {
-            main_body.push_str("sil_sched_main_ = sil_sched_crear(1);\n");
+        if tiene_servicio {
+            /* Crear contexto AIO para I/O async */
+            main_body.push_str("SilAioCtx *sil_aio_ctx_ = sil_aio_ctx_crear();\n");
+            if programa.manejadores.is_empty() {
+                main_body.push_str("sil_sched_main_ = sil_sched_crear(1);\n");
+            } else {
+                /* Usar scheduler M:N cuando hay handlers de red */
+                main_body.push_str("SilSchedMNConfig sil_sched_cfg_ = { .n_workers = 0, .deque_capacidad = 1024, .flags = 1 /* SIL_SCHED_FLAG_STEAL */ };\n");
+                main_body
+                    .push_str("SilSchedMN *sil_sched_mn_ = sil_sched_mn_crear(&sil_sched_cfg_);\n");
+            }
+
+            main_body.push_str("sil_aio_ctx_ = sil_aio_ctx_crear();\n");
+
+            /* Registrar handlers de servicio */
+            for h in &programa.manejadores {
+                let handler_fn = format!("__handler_{}", h.evento);
+                main_body.push_str(&format!(
+                    "sil_servicio_registrar_handler(\"{}\", (void(*)(SilHandlerContext*)){});\n",
+                    h.evento, handler_fn
+                ));
+            }
+
+            /* Iniciar loop de servicio: registra accept async y prepara dispatch */
+            main_body.push_str("sil_servicio_iniciar_loop(sil_servicio_, ");
+            if programa.manejadores.is_empty() {
+                main_body.push_str("sil_sched_main_, ");
+            } else {
+                main_body.push_str("sil_sched_mn_, ");
+            }
+            main_body.push_str("sil_aio_ctx_, &sil_arena_main_, 1);\n"); /* 1 = usa_sched_mn */
+
+            /* Emitir llamada a la tarea principal (si hay una) */
+            main_body.push_str(&format!("{llamada}\n"));
+
+            /* Ejecutar scheduler */
+            if programa.manejadores.is_empty() {
+                main_body.push_str("sil_sched_ejecutar(sil_sched_main_);\n");
+                main_body.push_str("sil_sched_destruir(sil_sched_main_);\n");
+            } else {
+                main_body.push_str("sil_sched_mn_esperar(sil_sched_mn_);\n");
+                main_body.push_str("sil_sched_mn_destruir(sil_sched_mn_);\n");
+            }
+
+            main_body.push_str("sil_aio_ctx_destruir(sil_aio_ctx_);\n");
         } else {
-            /* Usar scheduler M:N cuando hay handlers de red */
-            main_body.push_str("SilSchedMNConfig sil_sched_cfg_ = { .n_workers = 0, .deque_capacidad = 1024, .flags = 1 /* SIL_SCHED_FLAG_STEAL */ };\n");
-            main_body
-                .push_str("SilSchedMN *sil_sched_mn_ = sil_sched_mn_crear(&sil_sched_cfg_);\n");
+            /* Sin servicio: solo tarea principal */
+            main_body.push_str(&format!("{llamada}\n"));
         }
 
-        main_body.push_str("sil_aio_ctx_ = sil_aio_ctx_crear();\n");
-
-        /* Registrar handlers de servicio */
-        for h in &programa.manejadores {
-            let handler_fn = format!("__handler_{}", h.evento);
-            main_body.push_str(&format!(
-                "sil_servicio_registrar_handler(\"{}\", (void(*)(SilHandlerContext*)){});\n",
-                h.evento, handler_fn
-            ));
-        }
-
-        /* Iniciar loop de servicio: registra accept async y prepara dispatch */
-        main_body.push_str("sil_servicio_iniciar_loop(sil_servicio_, ");
-        if programa.manejadores.is_empty() {
-            main_body.push_str("sil_sched_main_, ");
-        } else {
-            main_body.push_str("sil_sched_mn_, ");
-        }
-        main_body.push_str("sil_aio_ctx_, &sil_arena_main_, 1);\n"); /* 1 = usa_sched_mn */
-
-        /* Emitir llamada a la tarea principal (si hay una) */
-        main_body.push_str(&format!("{llamada}\n"));
-
-        /* Ejecutar scheduler */
-        if programa.manejadores.is_empty() {
-            main_body.push_str("sil_sched_ejecutar(sil_sched_main_);\n");
-            main_body.push_str("sil_sched_destruir(sil_sched_main_);\n");
-        } else {
-            main_body.push_str("sil_sched_mn_esperar(sil_sched_mn_);\n");
-            main_body.push_str("sil_sched_mn_destruir(sil_sched_mn_);\n");
-        }
-
-        main_body.push_str("sil_aio_ctx_destruir(sil_aio_ctx_);\n");
+        /* sil_servicio_fini siempre se llama (no-op si no hay servicio). */
         main_body.push_str("sil_servicio_fini();\nreturn 0;\n");
 
         out.push_str(&format!(
