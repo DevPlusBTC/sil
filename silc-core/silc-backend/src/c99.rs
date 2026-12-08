@@ -822,6 +822,13 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         out.push_str("static void sil_servicio_fini(void) {}\n");
     }
 
+    // Incluir headers de servicio/AIO/scheduler cuando hay servicio (red o handlers)
+    if programa.red.is_some() || !programa.manejadores.is_empty() {
+        out.push_str("#include \"sil_servicio.h\"\n");
+        out.push_str("#include \"sil_aio.h\"\n");
+        out.push_str("#include \"sil_sched.h\"\n");
+    }
+
     // Valida los `generar X`: la tarea debe existir y no tener parámetros.
     {
         use silc_causal_ir::nodes::Operacion as Op;
