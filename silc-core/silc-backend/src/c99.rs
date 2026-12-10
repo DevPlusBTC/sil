@@ -12,8 +12,8 @@
 //! - Arenas: cada tarea recibe `SilArena* __arena`; asignaciones vía bump alloc.
 
 use silc_causal_ir::nodes::{
-    Bloque, Constante, ManejadorEventoIR, OpArit, OpCmp, Operacion, Permiso, ProgramaIR, SilType, TareaIR, Terminador,
-    TipoDefinicion, TipoDefinido, ValueId,
+    Bloque, Constante, ManejadorEventoIR, OpArit, OpCmp, Operacion, Permiso, ProgramaIR, SilType,
+    TareaIR, Terminador, TipoDefinicion, TipoDefinido, ValueId,
 };
 use silc_contracts::*;
 use slotmap::Key;
@@ -811,6 +811,13 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
         out.push_str("SilScheduler *sil_sched_main_;\n");
     }
 
+    // Incluir headers de servicio/AIO/scheduler cuando hay servicio (red o handlers)
+    if programa.red.is_some() || !programa.manejadores.is_empty() {
+        out.push_str("#include \"sil_servicio.h\"\n");
+        out.push_str("#include \"sil_aio.h\"\n");
+        out.push_str("#include \"sil_sched.h\"\n");
+    }
+
     // main siempre llama sil_servicio_init/fini; si no hay servicio de red,
     // se emiten no-ops para que no queden referencias sin definir.
     if let Some(red) = &programa.red {
@@ -830,13 +837,6 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
     } else {
         out.push_str("static void sil_servicio_init(void) {}\n");
         out.push_str("static void sil_servicio_fini(void) {}\n");
-    }
-
-    // Incluir headers de servicio/AIO/scheduler cuando hay servicio (red o handlers)
-    if programa.red.is_some() || !programa.manejadores.is_empty() {
-        out.push_str("#include \"sil_servicio.h\"\n");
-        out.push_str("#include \"sil_aio.h\"\n");
-        out.push_str("#include \"sil_sched.h\"\n");
     }
 
     // Valida los `generar X`: la tarea debe existir y no tener parámetros.
@@ -997,8 +997,6 @@ pub fn emitir_programa(programa: &ProgramaIR) -> Result<String, ErrorC99> {
                 main_body
                     .push_str("SilSchedMN *sil_sched_mn_ = sil_sched_mn_crear(&sil_sched_cfg_);\n");
             }
-
-            main_body.push_str("sil_aio_ctx_ = sil_aio_ctx_crear();\n");
 
             /* Registrar handlers de servicio */
             for h in &programa.manejadores {
@@ -1214,10 +1212,17 @@ fn emitir_def_funcion(
 
 fn c_nombre_fn(nombre: &str) -> String {
     // Sanitizar para C: solo alnum + _.
-    nombre
+    let s: String = nombre
         .chars()
         .map(|c| if c.is_alphanumeric() { c } else { '_' })
-        .collect()
+        .collect();
+    // `main` es el entry point reservado de C: una tarea llamada `main`
+    // colisionaría con el `int main(void)` del wrapper, así que la renombramos.
+    if s == "main" {
+        "sil_task_main".to_string()
+    } else {
+        s
+    }
 }
 
 /// Orden de ejecución: DFS pre-orden desde `entrada`.

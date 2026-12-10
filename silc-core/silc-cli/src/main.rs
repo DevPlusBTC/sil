@@ -417,7 +417,12 @@ fn main() -> Result<()> {
                 match target.as_str() {
                     "c99" => {
                         if prog.tareas.len() == 1 && prog.servicio_nombre.is_none() {
-                            emitir_c99(&prog.tareas[0], Some(&prog.tipos_definidos), &prog.manejadores, &out)?;
+                            emitir_c99(
+                                &prog.tareas[0],
+                                Some(&prog.tipos_definidos),
+                                &prog.manejadores,
+                                &out,
+                            )?;
                         } else {
                             emitir_programa_c99(&prog, &out)?;
                         }

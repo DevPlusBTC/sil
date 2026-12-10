@@ -30,7 +30,7 @@ typedef struct SilArenaCiclo {
     size_t bytes;
 } SilArenaCiclo;
 
-typedef struct {
+typedef struct SilArena {
     SilArenaBloque *inicio;
     SilArenaBloque *actual;
     size_t asignado_total;

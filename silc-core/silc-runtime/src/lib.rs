@@ -12,6 +12,7 @@
 use libc::size_t;
 use silc_contracts::*;
 use std::os::raw::{c_char, c_int, c_long, c_void};
+use libc::intptr_t;
 
 // M34: TPM 2.0 capabilities module loaded (ver m34_tpm2.rs)
 
@@ -212,13 +213,13 @@ pub type SilAioCtx = c_void;
 #[repr(C)]
 pub struct SilAioReq {
     pub op: u32,
-    pub fd: c_int,
+    pub fd: intptr_t,
     pub buffer: *mut c_void,
     pub longitud: size_t,
     pub offset: u64,
-    pub callback: Option<extern "C" fn(*mut SilAioReq, *mut c_void, c_int)>,
+    pub callback: Option<extern "C" fn(*mut SilAioReq, *mut c_void, intptr_t)>,
     pub user_data: *mut c_void,
-    pub resultado: c_int,
+    pub resultado: intptr_t,
     pub interno: *mut c_void,
 }
 
@@ -743,7 +744,7 @@ pub struct AioRequest {
 
 impl AioRequest {
     /// Crear request de lectura
-    pub fn leer(fd: i32, buffer: *mut u8, longitud: usize, offset: u64) -> Self {
+    pub fn leer(fd: isize, buffer: *mut u8, longitud: usize, offset: u64) -> Self {
         Self {
             inner: SilAioReq {
                 op: 0, // SIL_AIO_LEER
@@ -760,7 +761,7 @@ impl AioRequest {
     }
 
     /// Crear request de escritura
-    pub fn escribir(fd: i32, buffer: *const u8, longitud: usize, offset: u64) -> Self {
+    pub fn escribir(fd: isize, buffer: *const u8, longitud: usize, offset: u64) -> Self {
         Self {
             inner: SilAioReq {
                 op: 1, // SIL_AIO_ESCRIBIR
@@ -779,7 +780,7 @@ impl AioRequest {
     /// Establecer callback de completación
     pub fn con_callback(
         mut self,
-        callback: extern "C" fn(*mut SilAioReq, *mut c_void, c_int),
+        callback: extern "C" fn(*mut SilAioReq, *mut c_void, intptr_t),
         user_data: *mut c_void,
     ) -> Self {
         self.inner.callback = Some(callback);
@@ -788,8 +789,8 @@ impl AioRequest {
     }
 
     /// Obtener resultado
-    pub fn resultado(&self) -> i32 {
-        self.inner.resultado
+    pub fn resultado(&self) -> isize {
+        self.inner.resultado as isize
     }
 
     fn as_mut_ptr(&mut self) -> *mut SilAioReq {

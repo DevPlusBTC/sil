@@ -13,6 +13,7 @@ fn main() {
         "../sil-rt/src/aio.c",
         "../sil-rt/src/ebpf.c",
         "../sil-rt/src/sil_servicio.c",
+        "../sil-rt/src/sil_servicio_loop.c",
         "../sil-rt/src/sil_hmac.c",
     ];
 
