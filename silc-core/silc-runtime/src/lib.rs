@@ -9,10 +9,10 @@
 // - `Scheduler`: spawn/ejecutar fibras cooperativas Win32 Fibers (state-machine safe).
 // - `Capacidad`: validacion con reloj monotono, expiracion estricta.
 
+use libc::intptr_t;
 use libc::size_t;
 use silc_contracts::*;
 use std::os::raw::{c_char, c_int, c_long, c_void};
-use libc::intptr_t;
 
 // M34: TPM 2.0 capabilities module loaded (ver m34_tpm2.rs)
 
@@ -790,7 +790,7 @@ impl AioRequest {
 
     /// Obtener resultado
     pub fn resultado(&self) -> isize {
-        self.inner.resultado as isize
+        self.inner.resultado
     }
 
     fn as_mut_ptr(&mut self) -> *mut SilAioReq {
