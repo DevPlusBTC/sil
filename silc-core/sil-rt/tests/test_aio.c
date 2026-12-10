@@ -18,9 +18,9 @@
 #define COLA_MAX 256 /* SIL_AIO_COLA en aio_linux.c */
 
 static int completadas;
-static int ultimo_resultado;
+static intptr_t ultimo_resultado;
 
-static void al_completar(SilAioReq *req, void *user_data, int resultado) {
+static void al_completar(SilAioReq *req, void *user_data, intptr_t resultado) {
     (void)req;
     (void)user_data;
     completadas++;
