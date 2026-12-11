@@ -18,7 +18,12 @@ typedef enum {
 } SilAioOp;
 
 typedef struct SilAioReq SilAioReq;
+
+/* typedef guard: SilAioCtx se define completo aquí; sil_servicio.h usa el mismo guard. */
+#ifndef SIL_AIO_CTX_DEFINED
+#define SIL_AIO_CTX_DEFINED
 typedef struct SilAioCtx SilAioCtx;
+#endif
 
 /* Callback cuando la operación completa */
 typedef void (*SilAioCallback)(SilAioReq *req, void *user_data, intptr_t resultado);

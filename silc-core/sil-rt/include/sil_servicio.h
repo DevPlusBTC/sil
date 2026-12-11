@@ -11,7 +11,12 @@ typedef struct SilCapacidad SilCapacidad;
 struct SilArena;
 typedef struct SilArena SilArena;
 struct SilAioCtx;
+
+/* typedef guard: SilAioCtx se define completo en sil_aio.h; aquí solo forward + typedef opcional. */
+#ifndef SIL_AIO_CTX_DEFINED
+#define SIL_AIO_CTX_DEFINED
 typedef struct SilAioCtx SilAioCtx;
+#endif
 
 /* Network service runtime for SIL.
  *
