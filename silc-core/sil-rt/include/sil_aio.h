@@ -14,24 +14,30 @@
 typedef enum {
     SIL_AIO_LEER = 0,
     SIL_AIO_ESCRIBIR = 1,
+    SIL_AIO_ACCEPT = 3,       /* req->fd = socket listening; resultado = nuevo client fd */
 } SilAioOp;
 
 typedef struct SilAioReq SilAioReq;
+
+/* typedef guard: SilAioCtx se define completo aquí; sil_servicio.h usa el mismo guard. */
+#ifndef SIL_AIO_CTX_DEFINED
+#define SIL_AIO_CTX_DEFINED
 typedef struct SilAioCtx SilAioCtx;
+#endif
 
 /* Callback cuando la operación completa */
-typedef void (*SilAioCallback)(SilAioReq *req, void *user_data, int resultado);
+typedef void (*SilAioCallback)(SilAioReq *req, void *user_data, intptr_t resultado);
 
 /* Solicitud de I/O asíncrono */
 struct SilAioReq {
     SilAioOp op;
-    int fd;                    // Handle de archivo/socket
+    intptr_t fd;               // Handle de archivo/socket (intptr_t para 64-bit)
     void *buffer;              // Buffer de datos
     size_t longitud;           // Longitud del buffer
     uint64_t offset;           // Offset en archivo (para archivos)
     SilAioCallback callback;   // Callback de completación
     void *user_data;           // Datos de usuario para callback
-    int resultado;             // Resultado (bytes transferidos o error)
+    intptr_t resultado;        // Resultado (bytes transferidos o error, -errno/-WSAGetLastError)
     void *interno;             // Datos internos específicos de plataforma
 };
 

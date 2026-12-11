@@ -15,6 +15,8 @@
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <sys/select.h>
+#include <sys/socket.h>
 
 /* io_uring es opt-in: se activa compilando con -DSIL_IO_URING (o
  * SIL_IO_URING=1 en el entorno de cargo). Por defecto se usa pread/pwrite,
@@ -78,14 +80,49 @@ bool sil_aio_leer(SilAioCtx *ctx, SilAioReq *req) {
     SilAioCtxInterno *interno = (SilAioCtxInterno*)ctx->interno;
     if (!interno->inicializado) return false;
 
+    /* ACCEPT: non-blocking — select() espera conexión pendiente, accept() */
+    if (req->op == SIL_AIO_ACCEPT) {
+        int lfd = (int)req->fd;
+        for (;;) {
+            fd_set rfds;
+            FD_ZERO(&rfds);
+            FD_SET(lfd, &rfds);
+            int sel = select(lfd + 1, &rfds, NULL, NULL, NULL);
+            if (sel < 0) {
+                if (errno == EINTR) continue;
+                intptr_t resultado = -(intptr_t)errno;
+                req->resultado = resultado;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, resultado);
+                return true;
+            }
+            struct sockaddr_storage ss;
+            socklen_t slen = sizeof(ss);
+            int client_fd = accept(lfd, (struct sockaddr*)&ss, &slen);
+            if (client_fd >= 0) {
+                intptr_t resultado = (intptr_t)client_fd;
+                req->resultado = resultado;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, resultado);
+                return true;
+            }
+            if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
+            intptr_t resultado = -(intptr_t)errno;
+            req->resultado = resultado;
+            req->interno = NULL;
+            if (req->callback) req->callback(req, req->user_data, resultado);
+            return true;
+        }
+    }
+
     struct io_uring_sqe *sqe = io_uring_get_sqe(&interno->ring);
     if (!sqe) return false;
 
     if (req->offset > 0) {
         struct iovec iov = { req->buffer, req->longitud };
-        io_uring_prep_readv(sqe, req->fd, &iov, 1, req->offset);
+        io_uring_prep_readv(sqe, (int)req->fd, &iov, 1, req->offset);
     } else {
-        io_uring_prep_read(sqe, req->fd, req->buffer, req->longitud, req->offset);
+        io_uring_prep_read(sqe, (int)req->fd, req->buffer, req->longitud, req->offset);
     }
 
     io_uring_sqe_set_data(sqe, req);
@@ -105,9 +142,9 @@ bool sil_aio_escribir(SilAioCtx *ctx, SilAioReq *req) {
 
     if (req->offset > 0) {
         struct iovec iov = { req->buffer, req->longitud };
-        io_uring_prep_writev(sqe, req->fd, &iov, 1, req->offset);
+        io_uring_prep_writev(sqe, (int)req->fd, &iov, 1, req->offset);
     } else {
-        io_uring_prep_write(sqe, req->fd, req->buffer, req->longitud, req->offset);
+        io_uring_prep_write(sqe, (int)req->fd, req->buffer, req->longitud, req->offset);
     }
 
     io_uring_sqe_set_data(sqe, req);
@@ -147,7 +184,7 @@ int sil_aio_procesar(SilAioCtx *ctx, int max_eventos, int timeout_ms) {
 
         SilAioReq *req = (SilAioReq*)io_uring_cqe_get_data(cqe);
         if (req) {
-            req->resultado = cqe->res;
+            req->resultado = (intptr_t)cqe->res;
             if (interno->pendientes > 0) interno->pendientes--;
             if (req->callback) {
                 req->callback(req, req->user_data, req->resultado);
@@ -191,7 +228,7 @@ bool sil_aio_tiene_pendientes(SilAioCtx *ctx) {
 
 typedef struct {
     SilAioReq *req;
-    int resultado;
+    intptr_t resultado;
 } SilAioEvento;
 
 typedef struct {
@@ -220,7 +257,7 @@ void sil_aio_ctx_destruir(SilAioCtx *ctx) {
     free(ctx);
 }
 
-static bool encolar(SilAioCtxInterno *interno, SilAioReq *req, int resultado) {
+static bool encolar(SilAioCtxInterno *interno, SilAioReq *req, intptr_t resultado) {
     if (interno->cuenta >= SIL_AIO_COLA) return false;
     int pos = (interno->cabeza + interno->cuenta) % SIL_AIO_COLA;
     interno->cola[pos].req = req;
@@ -232,8 +269,43 @@ static bool encolar(SilAioCtxInterno *interno, SilAioReq *req, int resultado) {
 bool sil_aio_leer(SilAioCtx *ctx, SilAioReq *req) {
     if (!ctx || !req || !ctx->interno) return false;
 
-    ssize_t n = pread(req->fd, req->buffer, req->longitud, (off_t)req->offset);
-    int resultado = (n < 0) ? -errno : (int)n;
+    /* ACCEPT: non-blocking — select() espera conexión pendiente, accept() */
+    if (req->op == SIL_AIO_ACCEPT) {
+        int lfd = (int)req->fd;
+        for (;;) {
+            fd_set rfds;
+            FD_ZERO(&rfds);
+            FD_SET(lfd, &rfds);
+            int sel = select(lfd + 1, &rfds, NULL, NULL, NULL);
+            if (sel < 0) {
+                if (errno == EINTR) continue;
+                intptr_t resultado = -(intptr_t)errno;
+                req->resultado = resultado;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, resultado);
+                return true;
+            }
+            struct sockaddr_storage ss;
+            socklen_t slen = sizeof(ss);
+            int client_fd = accept(lfd, (struct sockaddr*)&ss, &slen);
+            if (client_fd >= 0) {
+                intptr_t resultado = (intptr_t)client_fd;
+                req->resultado = resultado;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, resultado);
+                return true;
+            }
+            if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
+            intptr_t resultado = -(intptr_t)errno;
+            req->resultado = resultado;
+            req->interno = NULL;
+            if (req->callback) req->callback(req, req->user_data, resultado);
+            return true;
+        }
+    }
+
+    ssize_t n = pread((int)req->fd, req->buffer, req->longitud, (off_t)req->offset);
+    intptr_t resultado = (n < 0) ? -(intptr_t)errno : (intptr_t)n;
     req->resultado = resultado;
     req->interno = NULL;
     return encolar((SilAioCtxInterno*)ctx->interno, req, resultado);
@@ -242,8 +314,8 @@ bool sil_aio_leer(SilAioCtx *ctx, SilAioReq *req) {
 bool sil_aio_escribir(SilAioCtx *ctx, SilAioReq *req) {
     if (!ctx || !req || !ctx->interno) return false;
 
-    ssize_t n = pwrite(req->fd, req->buffer, req->longitud, (off_t)req->offset);
-    int resultado = (n < 0) ? -errno : (int)n;
+    ssize_t n = pwrite((int)req->fd, req->buffer, req->longitud, (off_t)req->offset);
+    intptr_t resultado = (n < 0) ? -(intptr_t)errno : (intptr_t)n;
     req->resultado = resultado;
     req->interno = NULL;
     return encolar((SilAioCtxInterno*)ctx->interno, req, resultado);

@@ -6,6 +6,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <winsock2.h>
 #include <stdlib.h>
 #include <string.h>
 #include "sil_aio.h"
@@ -64,27 +65,66 @@ static bool asociar_handle(SilAioCtxInterno *interno, HANDLE handle) {
 
 bool sil_aio_leer(SilAioCtx *ctx, SilAioReq *req) {
     if (!ctx || !req || !ctx->interno) return false;
-    
+
     SilAioCtxInterno *interno = (SilAioCtxInterno*)ctx->interno;
-    HANDLE handle = (HANDLE)req->fd;
+
+    /* ACCEPT: non-blocking — select() espera conexión, accept() */
+    if (req->op == SIL_AIO_ACCEPT) {
+        SOCKET listener = (SOCKET)(intptr_t)req->fd;
+        if (listener == INVALID_SOCKET) {
+            req->resultado = 0;
+            return false;
+        }
+        for (;;) {
+            fd_set rfds;
+            FD_ZERO(&rfds);
+            FD_SET(listener, &rfds);
+            int sel = select((int)listener + 1, &rfds, NULL, NULL, NULL);
+            if (sel < 0) {
+                int wsa_err = WSAGetLastError();
+                if (wsa_err == WSAEINTR) continue;
+                req->resultado = -(intptr_t)wsa_err;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, req->resultado);
+                return true;
+            }
+            struct sockaddr_in sa;
+            int slen = sizeof(sa);
+            SOCKET client_fd = accept(listener, (struct sockaddr*)&sa, &slen);
+            if (client_fd != INVALID_SOCKET) {
+                req->resultado = (intptr_t)client_fd;
+                req->interno = NULL;
+                if (req->callback) req->callback(req, req->user_data, req->resultado);
+                return true;
+            }
+            int wsa_err = WSAGetLastError();
+            if (wsa_err == WSAEWOULDBLOCK) continue;
+            req->resultado = -(intptr_t)wsa_err;
+            req->interno = NULL;
+            if (req->callback) req->callback(req, req->user_data, req->resultado);
+            return true;
+        }
+    }
+
+    HANDLE handle = (HANDLE)(uintptr_t)req->fd;
 
     if (!asociar_handle(interno, handle)) return false;
     
     /* Preparar Overlapped */
     SilAioOverlapped *ol = (SilAioOverlapped*)malloc(sizeof(SilAioOverlapped));
     if (!ol) return false;
-    
+
     memset(ol, 0, sizeof(SilAioOverlapped));
     ol->req = req;
     req->interno = ol;
-    
+
     /* Configurar offset */
     ol->overlapped.Offset = (DWORD)(req->offset & 0xFFFFFFFF);
     ol->overlapped.OffsetHigh = (DWORD)(req->offset >> 32);
-    
+
     DWORD bytes_leidos = 0;
     BOOL ok = ReadFile(
-        handle,
+        (HANDLE)(uintptr_t)req->fd,
         req->buffer,
         (DWORD)req->longitud,
         &bytes_leidos,
@@ -106,27 +146,27 @@ bool sil_aio_leer(SilAioCtx *ctx, SilAioReq *req) {
 
 bool sil_aio_escribir(SilAioCtx *ctx, SilAioReq *req) {
     if (!ctx || !req || !ctx->interno) return false;
-    
+
     SilAioCtxInterno *interno = (SilAioCtxInterno*)ctx->interno;
-    HANDLE handle = (HANDLE)req->fd;
+    HANDLE handle = (HANDLE)(uintptr_t)req->fd;
 
     if (!asociar_handle(interno, handle)) return false;
     
     /* Preparar Overlapped */
     SilAioOverlapped *ol = (SilAioOverlapped*)malloc(sizeof(SilAioOverlapped));
     if (!ol) return false;
-    
+
     memset(ol, 0, sizeof(SilAioOverlapped));
     ol->req = req;
     req->interno = ol;
-    
+
     /* Configurar offset */
     ol->overlapped.Offset = (DWORD)(req->offset & 0xFFFFFFFF);
     ol->overlapped.OffsetHigh = (DWORD)(req->offset >> 32);
-    
+
     DWORD bytes_escritos = 0;
     BOOL ok = WriteFile(
-        handle,
+        (HANDLE)(uintptr_t)req->fd,
         req->buffer,
         (DWORD)req->longitud,
         &bytes_escritos,
@@ -185,9 +225,9 @@ int sil_aio_procesar(SilAioCtx *ctx, int max_eventos, int timeout_ms) {
         SilAioReq *req = ol->req;
 
         if (ok) {
-            req->resultado = (int)bytes_transferidos;
+            req->resultado = (intptr_t)bytes_transferidos;
         } else {
-            req->resultado = -(int)GetLastError();
+            req->resultado = -(intptr_t)GetLastError();
         }
 
         if (interno->pendientes > 0) interno->pendientes--;
@@ -206,9 +246,9 @@ int sil_aio_procesar(SilAioCtx *ctx, int max_eventos, int timeout_ms) {
 
 bool sil_aio_cancelar(SilAioCtx *ctx, SilAioReq *req) {
     if (!ctx || !req || !req->interno) return false;
-    
+
     SilAioOverlapped *ol = (SilAioOverlapped*)req->interno;
-    HANDLE handle = (HANDLE)req->fd;
+    HANDLE handle = (HANDLE)(uintptr_t)req->fd;
     
     BOOL ok = CancelIoEx(handle, &ol->overlapped);
     return ok != FALSE;

@@ -24,7 +24,7 @@ typedef enum {
 /* Capacidad Zero-Trust con firma HMAC-SHA256.
  * La firma cubre (magic, permisos, expiracion, recurso). El recurso
  * queda ligado por hash: una capacidad no se puede reutilizar en otra ruta. */
-typedef struct {
+typedef struct SilCapacidad {
     uint64_t id;
     uint32_t permisos;
     uint64_t expiracion_ns;

@@ -22,6 +22,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <sys/select.h>
 #endif
 
 struct SilServicio {
@@ -30,24 +31,28 @@ struct SilServicio {
     bool activo;
 };
 
-/* Inicialización de Winsock en Windows (idempotente) */
+/* Inicialización de Winsock en Windows (thread-safe, idempotente) */
 #ifdef _WIN32
-static bool winsock_init_done = false;
-static void winsock_ensure_init(void) {
-    if (!winsock_init_done) {
-        WSADATA wsa;
-        WSAStartup(MAKEWORD(2, 2), &wsa);
-        winsock_init_done = true;
+static volatile LONG winsock_init_state = 0; /* 0=iniciando, 1=ok, -1=fallo */
+static bool winsock_ensure_init(void) {
+    if (InterlockedCompareExchange(&winsock_init_state, 1, 0) != 0) {
+        return winsock_init_state == 1;
     }
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        InterlockedExchange(&winsock_init_state, -1);
+        return false;
+    }
+    return true;
 }
 #else
-static void winsock_ensure_init(void) {}
+static bool winsock_ensure_init(void) { return true; }
 #endif
 
 SilServicio* sil_servicio_crear(const SilServicioConfig *config) {
     if (!config || config->puerto <= 0 || config->puerto > 65535) return NULL;
 
-    winsock_ensure_init();
+    if (!winsock_ensure_init()) return NULL;
 
     SilServicio *svc = (SilServicio*)calloc(1, sizeof(SilServicio));
     if (!svc) return NULL;
@@ -97,6 +102,19 @@ SilServicio* sil_servicio_crear(const SilServicioConfig *config) {
         return NULL;
     }
 
+    /* Non-blocking: el event loop usa select() antes de accept() */
+#ifdef _WIN32
+    {
+        u_long nonblock = 1;
+        ioctlsocket(svc->fd, FIONBIO, &nonblock);
+    }
+#else
+    {
+        int flags = fcntl(svc->fd, F_GETFL, 0);
+        fcntl(svc->fd, F_SETFL, flags | O_NONBLOCK);
+    }
+#endif
+
     svc->puerto = config->puerto;
     svc->activo = true;
     return svc;
@@ -106,29 +124,65 @@ int sil_servicio_aceptar(SilServicio *servicio, SilConexion *conexion) {
     if (!servicio || !servicio->activo || servicio->fd == SIL_SOCKET_INVALID) return -1;
     if (!conexion) return -1;
 
-    struct sockaddr_in addr;
+    /* Socket non-blocking: select() espera conexión, accept() la extrae */
+    for (;;) {
 #ifdef _WIN32
-    int addrlen = sizeof(addr);
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(servicio->fd, &rfds);
+        int sel = select((int)servicio->fd + 1, &rfds, NULL, NULL, NULL);
+        if (sel < 0) {
+            int wsa_err = WSAGetLastError();
+            if (wsa_err == WSAEINTR) continue;
+            return -1;
+        }
+        struct sockaddr_in addr;
+        int addrlen = sizeof(addr);
+        SilSocketFd cliente_fd = accept(servicio->fd, (struct sockaddr*)&addr, &addrlen);
+        if (cliente_fd != SIL_SOCKET_INVALID) {
+            const char *ip_str = inet_ntop(AF_INET, &addr.sin_addr, conexion->ip, sizeof(conexion->ip));
+            if (!ip_str) {
+                snprintf(conexion->ip, sizeof(conexion->ip), "%u.%u.%u.%u",
+                         (unsigned int)((addr.sin_addr.s_addr >> 0) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 8) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 16) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 24) & 0xFF));
+            }
+            conexion->puerto = ntohs(addr.sin_port);
+            conexion->cliente_fd = cliente_fd;
+            return 0;
+        }
+        if (WSAGetLastError() == WSAEWOULDBLOCK) continue;
+        return -1;
 #else
-    socklen_t addrlen = sizeof(addr);
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(servicio->fd, &rfds);
+        int sel = select((int)servicio->fd + 1, &rfds, NULL, NULL, NULL);
+        if (sel < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        struct sockaddr_in addr;
+        socklen_t addrlen = sizeof(addr);
+        SilSocketFd cliente_fd = accept(servicio->fd, (struct sockaddr*)&addr, &addrlen);
+        if (cliente_fd >= 0) {
+            const char *ip_str = inet_ntop(AF_INET, &addr.sin_addr, conexion->ip, sizeof(conexion->ip));
+            if (!ip_str) {
+                snprintf(conexion->ip, sizeof(conexion->ip), "%u.%u.%u.%u",
+                         (unsigned int)((addr.sin_addr.s_addr >> 0) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 8) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 16) & 0xFF),
+                         (unsigned int)((addr.sin_addr.s_addr >> 24) & 0xFF));
+            }
+            conexion->puerto = ntohs(addr.sin_port);
+            conexion->cliente_fd = cliente_fd;
+            return 0;
+        }
+        if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
+        return -1;
 #endif
-
-    SilSocketFd cliente_fd = accept(servicio->fd, (struct sockaddr*)&addr, &addrlen);
-    if (cliente_fd == SIL_SOCKET_INVALID) return -1;
-
-    /* Convertir IP a string */
-    const char *ip_str = inet_ntop(AF_INET, &addr.sin_addr, conexion->ip, sizeof(conexion->ip));
-    if (!ip_str) {
-        /* Fallback: copiar bytes manualmente si inet_ntop falla */
-        snprintf(conexion->ip, sizeof(conexion->ip), "%u.%u.%u.%u",
-                 (addr.sin_addr.s_addr >> 0) & 0xFF,
-                 (addr.sin_addr.s_addr >> 8) & 0xFF,
-                 (addr.sin_addr.s_addr >> 16) & 0xFF,
-                 (addr.sin_addr.s_addr >> 24) & 0xFF);
     }
-    conexion->puerto = ntohs(addr.sin_port);
-    conexion->cliente_fd = cliente_fd;
-    return 0;
 }
 
 SilSocketFd sil_servicio_fd(const SilServicio *servicio) {
@@ -154,4 +208,18 @@ void sil_servicio_detener(SilServicio *servicio) {
     }
     servicio->activo = false;
     free(servicio);
+}
+
+/* Cierra una conexión de cliente (libera el fd).
+ * No libera el struct SilConexion: eso es responsabilidad del llamador. */
+void sil_servicio_cerrar_conexion(SilConexion *conn) {
+    if (!conn || conn->cliente_fd == SIL_SOCKET_INVALID) return;
+#ifdef _WIN32
+    shutdown(conn->cliente_fd, SD_BOTH);
+    closesocket(conn->cliente_fd);
+#else
+    shutdown(conn->cliente_fd, SHUT_RDWR);
+    close(conn->cliente_fd);
+#endif
+    conn->cliente_fd = SIL_SOCKET_INVALID;
 }

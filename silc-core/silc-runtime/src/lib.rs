@@ -9,9 +9,10 @@
 // - `Scheduler`: spawn/ejecutar fibras cooperativas Win32 Fibers (state-machine safe).
 // - `Capacidad`: validacion con reloj monotono, expiracion estricta.
 
+use libc::intptr_t;
 use libc::size_t;
 use silc_contracts::*;
-use std::os::raw::{c_char, c_int, c_void};
+use std::os::raw::{c_char, c_int, c_long, c_void};
 
 // M34: TPM 2.0 capabilities module loaded (ver m34_tpm2.rs)
 
@@ -144,6 +145,28 @@ extern "C" {
     pub fn sil_servicio_fd(servicio: *const SilServicio) -> SilSocketFd;
     pub fn sil_servicio_activo(servicio: *const SilServicio) -> bool;
     pub fn sil_servicio_detener(servicio: *mut SilServicio);
+    pub fn sil_servicio_iniciar_loop(
+        servicio: *mut SilServicio,
+        sched: *mut SilScheduler,
+        aio_ctx: *mut SilAioCtx,
+        arena: *mut SilArena,
+        usa_sched_mn: c_int,
+    ) -> c_int;
+    pub fn sil_servicio_registrar_handler(evento: *const c_char, handler: *mut c_void) -> c_int;
+    pub fn sil_servicio_enviar(
+        conn: *mut SilConexion,
+        arena: *mut SilArena,
+        cap: *mut SilCapacidadC,
+        datos: *const c_void,
+        len: size_t,
+    ) -> c_int;
+    pub fn sil_servicio_recibir(
+        conn: *mut SilConexion,
+        arena: *mut SilArena,
+        cap: *mut SilCapacidadC,
+        salida: *mut SilTexto_,
+    ) -> c_int;
+    pub fn sil_servicio_cerrar_conexion(conn: *mut SilConexion);
 }
 
 #[repr(C)]
@@ -190,13 +213,13 @@ pub type SilAioCtx = c_void;
 #[repr(C)]
 pub struct SilAioReq {
     pub op: u32,
-    pub fd: c_int,
+    pub fd: intptr_t,
     pub buffer: *mut c_void,
     pub longitud: size_t,
     pub offset: u64,
-    pub callback: Option<extern "C" fn(*mut SilAioReq, *mut c_void, c_int)>,
+    pub callback: Option<extern "C" fn(*mut SilAioReq, *mut c_void, intptr_t)>,
     pub user_data: *mut c_void,
-    pub resultado: c_int,
+    pub resultado: intptr_t,
     pub interno: *mut c_void,
 }
 
@@ -268,6 +291,38 @@ pub struct SilConexion {
     pub cliente_fd: SilSocketFd,
     pub ip: [c_char; 46],
     pub puerto: i32,
+}
+
+/// Contexto de ejecución de un handler por conexión.
+/// Se pasa al callback del handler para acceder a la conexión, arena, AIO, etc.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SilHandlerContext {
+    pub fd: SilSocketFd,
+    pub ip: [c_char; 46],
+    pub puerto: i32,
+    pub arena: *mut SilArena,
+    pub aio_ctx: *mut SilAioCtx,
+    pub conn: *mut SilConexion,
+    pub evento: *const c_char,
+    pub user_data: *mut c_void,
+    pub usa_sched_mn: bool,
+}
+
+impl Default for SilHandlerContext {
+    fn default() -> Self {
+        Self {
+            fd: 0,
+            ip: [0; 46],
+            puerto: 0,
+            arena: std::ptr::null_mut(),
+            aio_ctx: std::ptr::null_mut(),
+            conn: std::ptr::null_mut(),
+            evento: std::ptr::null(),
+            user_data: std::ptr::null_mut(),
+            usa_sched_mn: false,
+        }
+    }
 }
 
 /* Scheduler M:N (work-stealing) - tipos opacos y configuración. */
@@ -689,7 +744,7 @@ pub struct AioRequest {
 
 impl AioRequest {
     /// Crear request de lectura
-    pub fn leer(fd: i32, buffer: *mut u8, longitud: usize, offset: u64) -> Self {
+    pub fn leer(fd: isize, buffer: *mut u8, longitud: usize, offset: u64) -> Self {
         Self {
             inner: SilAioReq {
                 op: 0, // SIL_AIO_LEER
@@ -706,7 +761,7 @@ impl AioRequest {
     }
 
     /// Crear request de escritura
-    pub fn escribir(fd: i32, buffer: *const u8, longitud: usize, offset: u64) -> Self {
+    pub fn escribir(fd: isize, buffer: *const u8, longitud: usize, offset: u64) -> Self {
         Self {
             inner: SilAioReq {
                 op: 1, // SIL_AIO_ESCRIBIR
@@ -725,7 +780,7 @@ impl AioRequest {
     /// Establecer callback de completación
     pub fn con_callback(
         mut self,
-        callback: extern "C" fn(*mut SilAioReq, *mut c_void, c_int),
+        callback: extern "C" fn(*mut SilAioReq, *mut c_void, intptr_t),
         user_data: *mut c_void,
     ) -> Self {
         self.inner.callback = Some(callback);
@@ -734,7 +789,7 @@ impl AioRequest {
     }
 
     /// Obtener resultado
-    pub fn resultado(&self) -> i32 {
+    pub fn resultado(&self) -> isize {
         self.inner.resultado
     }
 
@@ -777,6 +832,17 @@ pub struct SilCapacidadC {
     pub firma: [u8; 32],
     pub valida: bool,
 }
+
+/// Espejo de SilTexto_ (sil-rt/include/sil_arena.h): { const char *ptr; long len; }
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct SilTexto_ {
+    pub ptr: *const c_char,
+    pub len: c_long,
+}
+
+/// Alias para compatibilidad con C headers que usan SilCap_
+pub type SilCap_ = SilCapacidadC;
 
 extern "C" {
     pub fn sil_cap_fijar_clave(clave: *const u8) -> c_int;
