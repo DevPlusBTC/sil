@@ -92,20 +92,34 @@ ejecutar "E/S asincrona POSIX (ASan/UBSan)" "$BUILD/test_aio"
 
 # io_uring: compilar con -DSIL_IO_URING para activar la rama io_uring (requiere liburing-dev).
 # Si liburing está disponible, linkar -luring; si no, usar pread/pwrite.
+# El env var SIL_IO_URING=1 fuerza el uso de la rama io_uring si la lib está disponible.
+IO_URING_FORCED=0
+[ -n "${SIL_IO_URING:-}" ] && IO_URING_FORCED=1
 if [ -f /usr/include/liburing.h ] || pkg-config --exists liburing 2>/dev/null; then
     compilar_test test_aio.c test_aio_uring "$RT/src/aio.c" -DSIL_IO_URING -luring
     ejecutar "E/S asincrona io_uring (ASan/UBSan)" "$BUILD/test_aio_uring"
 else
+    if [ "$IO_URING_FORCED" -eq 1 ]; then
+        echo "ERROR: SIL_IO_URING=1 pero liburing no está disponible" >&2
+        exit 1
+    fi
     # Sin liburing: compilar solo stubs (no linkar), validar que no crasheen.
     resumen+=("SKIP io_uring (liburing no disponible)")
 fi
 
 # eBPF: compilar con -DSIL_EBPF para activar la rama libbpf.
 # Si libbpf-dev está disponible, linkar -lbpf -lelf -lz; si no, usar stubs.
+# El env var SIL_EBPF=1 fuerza el uso de la rama eBPF si la lib está disponible.
+EBPF_FORCED=0
+[ -n "${SIL_EBPF:-}" ] && EBPF_FORCED=1
 if pkg-config --exists libbpf 2>/dev/null || [ -f /usr/include/bpf/libbpf.h ]; then
     compilar_test test_ebpf.c test_ebpf "$RT/src/ebpf.c" -DSIL_EBPF -lbpf -lelf -lz
     ejecutar "eBPF (ASan/UBSan, libbpf)" "$BUILD/test_ebpf"
 else
+    if [ "$EBPF_FORCED" -eq 1 ]; then
+        echo "ERROR: SIL_EBPF=1 pero libbpf no está disponible" >&2
+        exit 1
+    fi
     # Sin libbpf: compilar solo stubs (no linkar), validar que no crasheen.
     compilar_test test_ebpf.c test_ebpf_stubs "$RT/src/ebpf.c"
     ejecutar "eBPF stubs (ASan/UBSan)" "$BUILD/test_ebpf_stubs"

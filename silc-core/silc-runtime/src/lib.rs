@@ -860,9 +860,15 @@ extern "C" {
     ) -> c_int;
 }
 
+static CLAVE_FIJA_DIRECTA: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Lee SIL_CAP_KEY del entorno del proceso Rust (64 hex chars) y la fija
 /// en el runtime C. Retorna true si hay clave utilizable.
 fn fijar_clave_desde_entorno() -> bool {
+    if CLAVE_FIJA_DIRECTA.load(std::sync::atomic::Ordering::Acquire) {
+        return true;
+    }
     let hex = match std::env::var("SIL_CAP_KEY") {
         Ok(h) => h,
         Err(_) => return false,
@@ -879,6 +885,28 @@ fn fijar_clave_desde_entorno() -> bool {
         *b = byte;
     }
     let rc = unsafe { sil_cap_fijar_clave(clave.as_ptr()) };
+    rc == 0
+}
+
+/// Fija la clave de capacidad directamente desde hex string (sin variable de entorno).
+/// Para uso en tests y contextos donde no se quiere tocar el entorno del proceso.
+#[cfg(test)]
+fn fijar_clave_directa(hex: &str) -> bool {
+    if hex.len() != 64 {
+        return false;
+    }
+    let mut clave = [0u8; 32];
+    for (i, b) in clave.iter_mut().enumerate() {
+        let byte = match u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+        *b = byte;
+    }
+    let rc = unsafe { sil_cap_fijar_clave(clave.as_ptr()) };
+    if rc == 0 {
+        CLAVE_FIJA_DIRECTA.store(true, std::sync::atomic::Ordering::Release);
+    }
     rc == 0
 }
 
@@ -976,7 +1004,8 @@ mod tests_capacidad {
     #[test]
     fn ciclo_completo_con_clave_real() {
         let _g = CLAVE_MTX.lock().unwrap();
-        std::env::set_var("SIL_CAP_KEY", CLAVE_PRUEBA);
+        CLAVE_FIJA_DIRECTA.store(false, std::sync::atomic::Ordering::Release);
+        assert!(fijar_clave_directa(CLAVE_PRUEBA), "fijar clave prueba");
         let cap = Capacidad::solicitar("/pagos", LEER_ARCHIVO, 5_000_000_000)
             .expect("solicitar con clave");
         assert!(cap.valida(LEER_ARCHIVO));
@@ -985,38 +1014,38 @@ mod tests_capacidad {
         assert_eq!(cap.recurso(), "/pagos");
         // Expirada en futuro lejano debe fallar.
         assert!(!cap.valida_en(LEER_ARCHIVO, u64::MAX));
-        std::env::remove_var("SIL_CAP_KEY");
     }
 
     #[test]
     fn sin_clave_falla_claro() {
         let _g = CLAVE_MTX.lock().unwrap();
-        std::env::remove_var("SIL_CAP_KEY");
+        CLAVE_FIJA_DIRECTA.store(false, std::sync::atomic::Ordering::Release);
+        // Without calling fijar_clave_directa, the key should not be set
         assert!(Capacidad::solicitar("/pagos", LEER_ARCHIVO, 1_000_000_000).is_err());
-        std::env::set_var("SIL_CAP_KEY", CLAVE_PRUEBA);
+        assert!(fijar_clave_directa(CLAVE_PRUEBA), "fijar clave prueba");
     }
 
     #[test]
     fn firma_manipulada_no_valida() {
         let _g = CLAVE_MTX.lock().unwrap();
-        std::env::set_var("SIL_CAP_KEY", CLAVE_PRUEBA);
+        CLAVE_FIJA_DIRECTA.store(false, std::sync::atomic::Ordering::Release);
+        assert!(fijar_clave_directa(CLAVE_PRUEBA), "fijar clave prueba");
         let mut cap =
             Capacidad::solicitar("/pagos", LEER_ARCHIVO, 5_000_000_000).expect("solicitar");
         cap.inner.firma[0] ^= 0xFF;
         assert!(!cap.valida(LEER_ARCHIVO));
-        std::env::remove_var("SIL_CAP_KEY");
     }
 
     #[test]
     fn recurso_distinto_no_valida() {
         let _g = CLAVE_MTX.lock().unwrap();
-        std::env::set_var("SIL_CAP_KEY", CLAVE_PRUEBA);
+        CLAVE_FIJA_DIRECTA.store(false, std::sync::atomic::Ordering::Release);
+        assert!(fijar_clave_directa(CLAVE_PRUEBA), "fijar clave prueba");
         let cap = Capacidad::solicitar("/pagos", LEER_ARCHIVO, 5_000_000_000).expect("solicitar");
         // Misma firma no sirve para otro recurso: el hash difiere.
         let c_recurso = std::ffi::CString::new("/admin").unwrap();
         let rc = unsafe { sil_cap_validar(&cap.inner, c_recurso.as_ptr(), LEER_ARCHIVO.0, 0) };
         assert_ne!(rc, 0);
-        std::env::remove_var("SIL_CAP_KEY");
     }
 }
 
