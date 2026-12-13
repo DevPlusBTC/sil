@@ -27,7 +27,7 @@ Lenguaje de sistemas de ultra alto rendimiento con verificación formal en tiemp
 | SMT: timeout de 60 s por defecto en postcondiciones complejas | Ajustar `--smt-timeout`; simplificar `prove` |
 | Sin stdlib/prelude | Definir los tipos base en cada archivo |
 | Sin `silpm` / `silfmt` / `silup` | Usar `cargo build` + `silc` directo |
-| LSP sin hover, ir a definición ni formateador | Usar completion y diagnósticos |
+| LSP con completion, diagnósticos, hover, ir a definición y formateador | Integrado en silc lsp |
 
 ---
 

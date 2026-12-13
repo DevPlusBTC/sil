@@ -161,8 +161,7 @@ Métodos implementados:
 - `textDocument/didOpen`, `didChange`, `didClose`
 - `textDocument/publishDiagnostics` (errores léxicos y sintácticos)
 - `textDocument/completion` (formas S-exp, tipos, permisos, operadores y literales)
-
-Pendiente: hover, definición, formateador, debugger.
+- `textDocument/hover`, `textDocument/definition`, `textDocument/formatting`
 
 ---
 

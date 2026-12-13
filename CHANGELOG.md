@@ -182,7 +182,7 @@
 
 ### Componentes
 - **CLI `silc`**: `check`, `build --target c99|wasm`, `emit-smt`, `run`, `lsp`
-- **LSP**: diagnósticos y completion (sin hover ni debugger todavía)
+- **LSP**: diagnósticos, completion, hover, definición y formateador.
 - **VS Code**: extensión con los comandos `sil.compile` y `sil.verify`
 - **Tests**: workspace Rust completo + 31 tests del prototipo Python
 - **Documentación**: `SPEC.md`, `WHITE_PAPER.md`, `API.md`, `USER_GUIDE.md`
