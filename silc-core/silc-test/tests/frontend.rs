@@ -271,3 +271,104 @@ proptest! {
         let _ = parsear(&fuente);
     }
 }
+
+// Tests de lowering para tipos definidos (ADTs)
+
+const ESTRUCTURA_SIMPLE: &str = r#"
+(struct Punto
+  (fields (x i64) (y i64)))
+"#;
+
+const VARIANTE_CON_CASOS: &str = r#"
+(variant Resultado
+  (case Ok  (fields (valor i64)))
+  (case Err (fields (mensaje texto))))
+"#;
+
+const MODELO_SIMPLE: &str = r#"
+(model Cliente
+  (fields (id i64) (nombre texto)))
+"#;
+
+#[test]
+fn lowering_estructura_tiene_campos_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(ESTRUCTURA_SIMPLE).expect("parse OK");
+    let Decl::Estructura(e) = &parsed.defs[0] else {
+        panic!("se esperaba estructura")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Estructura(e.clone()))
+        .expect("lowering")
+        .expect("es una estructura");
+    let TipoDefinicion::Estructura { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Estructura");
+    };
+
+    assert_eq!(tipo_def.nombre, "Punto");
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "x");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "y");
+    assert!(matches!(&campos[1].tipo, SilType::Entero64));
+}
+
+#[test]
+fn lowering_variante_tiene_constructores_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{ConstructorIR, SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(VARIANTE_CON_CASOS).expect("parse OK");
+    let Decl::Variante(v) = &parsed.defs[0] else {
+        panic!("se esperaba variante")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Variante(v.clone()))
+        .expect("lowering")
+        .expect("es una variante");
+    let TipoDefinicion::Variante { constructores } = &tipo_def.definicion else {
+        panic!("se esperaba Variante");
+    };
+
+    assert_eq!(tipo_def.nombre, "Resultado");
+    assert_eq!(constructores.len(), 2);
+
+    let ConstructorIR { nombre, campos } = &constructores[0];
+    assert_eq!(nombre, "Ok");
+    assert_eq!(campos.len(), 1);
+    assert_eq!(campos[0].nombre, "valor");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+
+    let ConstructorIR { nombre, campos } = &constructores[1];
+    assert_eq!(nombre, "Err");
+    assert_eq!(campos.len(), 1);
+    assert_eq!(campos[0].nombre, "mensaje");
+    assert!(matches!(&campos[0].tipo, SilType::Texto));
+}
+
+#[test]
+fn lowering_modelo_tiene_campos_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(MODELO_SIMPLE).expect("parse OK");
+    let Decl::Modelo(m) = &parsed.defs[0] else {
+        panic!("se esperaba modelo")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Modelo(m.clone()))
+        .expect("lowering")
+        .expect("es un modelo");
+    let TipoDefinicion::Modelo { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Modelo");
+    };
+
+    assert_eq!(tipo_def.nombre, "Cliente");
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "id");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "nombre");
+    assert!(matches!(&campos[1].tipo, SilType::Texto));
+}

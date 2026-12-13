@@ -703,18 +703,31 @@ fn emitir_tipo_definido_c(td: &TipoDefinido) -> Result<String, ErrorC99> {
 
             writeln!(s, "typedef struct {} {{", nombre_c)
                 .map_err(|e| ErrorC99::Emision(e.to_string()))?;
-            writeln!(s, "    {}_tag tag;", td.nombre)
-                .map_err(|e| ErrorC99::Emision(e.to_string()))?;
+            writeln!(
+                s,
+                "    {}_tag tag;
+",
+                td.nombre
+            )
+            .map_err(|e| ErrorC99::Emision(e.to_string()))?;
             s.push_str(
                 "    union {
 ",
             );
-            if let Some(primer) = constructores.first() {
-                for c in &primer.campos {
-                    let tc = tipo_c_standalone(&c.tipo)?;
-                    writeln!(s, "        {} {};", tc, c.nombre)
+            for c in constructores {
+                writeln!(s, "        struct {{").map_err(|e| ErrorC99::Emision(e.to_string()))?;
+                for campo in &c.campos {
+                    let tc = tipo_c_standalone(&campo.tipo)?;
+                    writeln!(s, "            {} {};", tc, campo.nombre)
                         .map_err(|e| ErrorC99::Emision(e.to_string()))?;
                 }
+                writeln!(
+                    s,
+                    "        }} {};
+",
+                    c.nombre.to_lowercase()
+                )
+                .map_err(|e| ErrorC99::Emision(e.to_string()))?;
             }
             s.push_str(
                 "    } data;
