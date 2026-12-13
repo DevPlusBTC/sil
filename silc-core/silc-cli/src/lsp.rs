@@ -8,8 +8,8 @@
 
 use miette::{IntoDiagnostic, Result, WrapErr};
 use serde_json::{json, Value};
-use silc_frontend::a_ast::parsear;
 use silc_frontend::error::ErrorFrontend;
+use silc_frontend::reader::{self, Sexp};
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 
@@ -118,7 +118,10 @@ impl Servidor {
                 json!({
                     "capabilities": {
                         "textDocumentSync": 1,
-                        "completionProvider": { "resolveProvider": false }
+                        "completionProvider": { "resolveProvider": false },
+                        "hoverProvider": true,
+                        "definitionProvider": true,
+                        "documentFormattingProvider": true
                     },
                     "serverInfo": { "name": "silc-lsp", "version": env!("CARGO_PKG_VERSION") }
                 }),
@@ -170,6 +173,45 @@ impl Servidor {
                     json!({ "isIncomplete": false, "items": items }),
                 ));
             }
+            "textDocument/definition" => {
+                let uri = texto(&params, &["textDocument", "uri"]);
+                let pos = params.get("position");
+                if let (Some(uri), Some(pos)) = (uri, pos) {
+                    if let Some(def) = self.buscar_definicion(&uri, pos) {
+                        mensajes.push(respuesta(id, def));
+                    } else {
+                        mensajes.push(respuesta(id, Value::Null));
+                    }
+                } else {
+                    mensajes.push(respuesta(id, Value::Null));
+                }
+            }
+            "textDocument/hover" => {
+                let uri = texto(&params, &["textDocument", "uri"]);
+                let pos = params.get("position");
+                if let (Some(uri), Some(pos)) = (uri, pos) {
+                    if let Some(hover) = self.informacion_hover(&uri, pos) {
+                        mensajes.push(respuesta(id, hover));
+                    } else {
+                        mensajes.push(respuesta(id, Value::Null));
+                    }
+                } else {
+                    mensajes.push(respuesta(id, Value::Null));
+                }
+            }
+            "textDocument/formatting" => {
+                let uri = texto(&params, &["textDocument", "uri"]);
+                if let Some(uri) = uri {
+                    if let Some(contenido) = self.documentos.get(&uri) {
+                        let ediciones = self.formatear_documento(contenido);
+                        mensajes.push(respuesta(id, json!(ediciones)));
+                    } else {
+                        mensajes.push(respuesta(id, Value::Null));
+                    }
+                } else {
+                    mensajes.push(respuesta(id, Value::Null));
+                }
+            }
             _ => {
                 if let Some(id) = id {
                     mensajes.push(json!({
@@ -182,6 +224,86 @@ impl Servidor {
         }
 
         Procesado { mensajes, terminar }
+    }
+
+    /// Busca la definición de un identificador en la posición dada.
+    fn buscar_definicion(&self, uri: &str, pos_json: &Value) -> Option<Value> {
+        let contenido = self.documentos.get(uri)?;
+        let linea = pos_json.get("line")?.as_u64()? as usize;
+        let columna = pos_json.get("character")?.as_u64()? as usize;
+        let byte = offset_de_linea_columna(contenido, linea, columna)?;
+        let (ident, _, _) = identificador_en_offset(contenido, byte)?;
+        let formas = reader::leer(contenido).ok()?;
+        let mut defs = Vec::new();
+        for forma in &formas {
+            recolectar_definiciones(forma, &mut defs);
+        }
+        let (_, _, inicio, fin) = defs.iter().find(|(n, _, _, _)| n == &ident)?;
+        let (l, c) = posicion(contenido, *inicio);
+        let (_, c_fin) = posicion(contenido, *fin);
+        Some(json!({
+            "uri": uri,
+            "range": {
+                "start": { "line": l, "character": c },
+                "end": { "line": l, "character": c_fin }
+            }
+        }))
+    }
+
+    /// Devuelve información de hover para el identificador en la posición dada.
+    fn informacion_hover(&self, uri: &str, pos_json: &Value) -> Option<Value> {
+        let contenido = self.documentos.get(uri)?;
+        let linea = pos_json.get("line")?.as_u64()? as usize;
+        let columna = pos_json.get("character")?.as_u64()? as usize;
+        let byte = offset_de_linea_columna(contenido, linea, columna)?;
+        let (ident, _, _) = identificador_en_offset(contenido, byte)?;
+        let formas = reader::leer(contenido).ok()?;
+        let mut defs = Vec::new();
+        for forma in &formas {
+            recolectar_definiciones(forma, &mut defs);
+        }
+        let descripcion =
+            if let Some((nombre, clase, _, _)) = defs.iter().find(|(n, _, _, _)| n == &ident) {
+                format!("**{nombre}** — {clase} SIL")
+            } else if FORMA_CABEZA.contains(&ident.as_str()) {
+                format!("**{ident}** — forma SIL")
+            } else if TIPOS.contains(&ident.as_str()) {
+                format!("**{ident}** — tipo SIL")
+            } else if PERMISOS.contains(&ident.as_str()) {
+                format!("**{ident}** — permiso de capacidad SIL")
+            } else if OPERADORES.contains(&ident.as_str()) {
+                format!("**{ident}** — operador SIL")
+            } else if LITERALES.contains(&ident.as_str()) {
+                format!("**{ident}** — literal SIL")
+            } else {
+                return None;
+            };
+        let (l, c) = posicion(contenido, byte);
+        Some(json!({
+            "range": {
+                "start": { "line": l, "character": c },
+                "end": { "line": l, "character": c }
+            },
+            "contents": { "kind": "markdown", "value": descripcion }
+        }))
+    }
+
+    /// Formatea el documento completo y devuelve una edición que lo reemplaza.
+    fn formatear_documento(&self, contenido: &str) -> Vec<Value> {
+        match reader::leer(contenido) {
+            Ok(formas) if !formas.is_empty() => {
+                let formateado = formatear_formas(&formas);
+                let (linea, columna) = posicion(contenido, contenido.len());
+                vec![json!({
+                    "range": {
+                        "start": { "line": 0, "character": 0 },
+                        "end": { "line": linea, "character": columna }
+                    },
+                    "newText": formateado
+                })]
+            }
+            _ => Vec::new(),
+        }
     }
 
     fn publicar(&self, uri: &str, contenido: &str) -> Value {
@@ -209,18 +331,18 @@ fn texto(params: &Value, ruta: &[&str]) -> Option<String> {
     actual.as_str().map(str::to_string)
 }
 
-/// Diagnósticos del documento: primer error del reader o del AST builder.
+/// Diagnósticos del documento: primer error del AST builder.
 fn diagnosticos(fuente: &str) -> Vec<Value> {
-    match parsear(fuente) {
+    match silc_frontend::a_ast::parsear(fuente) {
         Ok(_) => Vec::new(),
         Err(error) => {
-            let (inicio, longitud) = span_de_error(&error);
+            let (inicio, longitud) = span_de_error(&error, fuente);
             vec![diagnostico(fuente, inicio, longitud, error.to_string())]
         }
     }
 }
 
-fn span_de_error(error: &ErrorFrontend) -> (usize, usize) {
+fn span_de_error(error: &ErrorFrontend, _fuente: &str) -> (usize, usize) {
     match error {
         ErrorFrontend::CaracterDesconocido { span, .. }
         | ErrorFrontend::TokenInesperado { span, .. }
@@ -264,6 +386,197 @@ fn posicion(fuente: &str, byte: usize) -> (u32, u32) {
         }
     }
     (linea, columna)
+}
+
+/// Convierte (línea, columna UTF-16) a byte offset. `None` si queda fuera.
+fn offset_de_linea_columna(fuente: &str, linea: usize, columna: usize) -> Option<usize> {
+    let mut l = 0usize;
+    let mut col = 0usize;
+    for (offset, ch) in fuente.char_indices() {
+        if l == linea && col == columna {
+            return Some(offset);
+        }
+        if ch == '\n' {
+            if l == linea {
+                return Some(offset);
+            }
+            l += 1;
+            col = 0;
+        } else {
+            col += ch.len_utf16();
+        }
+    }
+    if l == linea && col == columna {
+        Some(fuente.len())
+    } else {
+        None
+    }
+}
+
+/// Devuelve (texto, inicio_byte, fin_byte) del identificador en ese offset.
+fn identificador_en_offset(fuente: &str, offset: usize) -> Option<(String, usize, usize)> {
+    let bytes = fuente.as_bytes();
+    if offset > bytes.len() {
+        return None;
+    }
+    let mut i = offset.min(bytes.len());
+    if i < bytes.len() && !es_char_ident(bytes[i]) {
+        return None;
+    }
+    while i > 0 && es_char_ident(bytes[i - 1]) {
+        i -= 1;
+    }
+    let mut fin = i;
+    while fin < bytes.len() && es_char_ident(bytes[fin]) {
+        fin += 1;
+    }
+    if i == fin {
+        return None;
+    }
+    Some((fuente[i..fin].to_string(), i, fin))
+}
+
+/// True si el byte es válido dentro de un identificador ASCII.
+fn es_char_ident(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'-' || b == b'_'
+}
+
+/// Clase de definición para hover según la forma de cabeza.
+fn clase_definicion(cabeza: &str) -> Option<&'static str> {
+    match cabeza {
+        "task" => Some("tarea"),
+        "struct" | "model" | "record" => Some("estructura"),
+        "memory" => Some("memoria persistente"),
+        "variant" => Some("variante"),
+        "case" => Some("caso"),
+        "service" => Some("servicio"),
+        "handler" => Some("manejador"),
+        "capability" => Some("capacidad"),
+        "resource" => Some("recurso"),
+        "port" => Some("puerto"),
+        "net" => Some("red"),
+        "protocol" => Some("protocolo"),
+        "module" => Some("módulo"),
+        "migration" => Some("migración"),
+        _ => None,
+    }
+}
+
+/// Recolecta definiciones (nombre, clase, inicio, fin) en una S-exp.
+fn recolectar_definiciones(sexp: &Sexp, defs: &mut Vec<(String, &'static str, usize, usize)>) {
+    if let Sexp::Lista { items, .. } = sexp {
+        if let Some(cabeza) = items.first().and_then(|s| match s {
+            Sexp::Atomo { texto, .. } => Some(texto.as_str()),
+            _ => None,
+        }) {
+            if let Some(clase) = clase_definicion(cabeza) {
+                if let Some(Sexp::Atomo {
+                    texto: nombre,
+                    span,
+                }) = items.get(1)
+                {
+                    defs.push((nombre.clone(), clase, span.start, span.end));
+                }
+            }
+        }
+        for item in items {
+            recolectar_definiciones(item, defs);
+        }
+    }
+}
+
+/// Formatea las formas de nivel superior con indentación de 2 espacios.
+fn formatear_formas(formas: &[Sexp]) -> String {
+    const ANCHO_MAX: usize = 100;
+    let mut salida = String::new();
+    for (i, forma) in formas.iter().enumerate() {
+        if i > 0 {
+            salida.push('\n');
+        }
+        formatear_sexp(&mut salida, forma, 0, ANCHO_MAX);
+    }
+    salida
+}
+
+/// Formatea una S-exp: líneas cortas quedan en una línea; las largas se abren.
+fn formatear_sexp(salida: &mut String, sexp: &Sexp, nivel: usize, ancho_max: usize) {
+    match sexp {
+        Sexp::Atomo { texto, .. } => salida.push_str(texto),
+        Sexp::Texto { valor, .. } => {
+            salida.push('"');
+            salida.push_str(&escapar_texto(valor));
+            salida.push('"');
+        }
+        Sexp::Lista { items, .. } => {
+            if items.is_empty() {
+                salida.push_str("()");
+                return;
+            }
+            let mut una_linea = String::new();
+            escribir_en_linea(&mut una_linea, items);
+            if una_linea.len() + nivel * 2 <= ancho_max {
+                salida.push('(');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        salida.push(' ');
+                    }
+                    formatear_sexp(salida, item, nivel, ancho_max);
+                }
+                salida.push(')');
+            } else {
+                let indent = "  ".repeat(nivel + 1);
+                salida.push('(');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        salida.push('\n');
+                        salida.push_str(&indent);
+                    }
+                    formatear_sexp(salida, item, nivel + 1, ancho_max);
+                }
+                salida.push('\n');
+                salida.push_str(&"  ".repeat(nivel));
+                salida.push(')');
+            }
+        }
+    }
+}
+
+/// Escribe S-exps en una sola línea (para medir el ancho).
+fn escribir_en_linea(salida: &mut String, items: &[Sexp]) {
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            salida.push(' ');
+        }
+        match item {
+            Sexp::Atomo { texto, .. } => salida.push_str(texto),
+            Sexp::Texto { valor, .. } => {
+                salida.push('"');
+                salida.push_str(&escapar_texto(valor));
+                salida.push('"');
+            }
+            Sexp::Lista { items: sub, .. } => {
+                salida.push('(');
+                escribir_en_linea(salida, sub);
+                salida.push(')');
+            }
+        }
+    }
+}
+
+/// Escapa caracteres especiales en strings SIL.
+fn escapar_texto(valor: &str) -> String {
+    let mut s = String::with_capacity(valor.len());
+    for c in valor.chars() {
+        match c {
+            '\\' => s.push_str("\\\\"),
+            '"' => s.push_str("\\\""),
+            '\n' => s.push_str("\\n"),
+            '\r' => s.push_str("\\r"),
+            '\t' => s.push_str("\\t"),
+            _ => s.push(c),
+        }
+    }
+    s
 }
 
 /// Sirve LSP por stdio hasta recibir `exit` o cerrarse la entrada.
@@ -494,5 +807,163 @@ mod tests {
             .as_array()
             .unwrap();
         assert!(diag.is_empty());
+    }
+
+    #[test]
+    fn hover_muestra_informacion_de_tipos() {
+        let mut s = Servidor::default();
+        let src = "(task sumar (params (a i64) (b i64)) (returns i64) (body))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        // Hover sobre "sumar" (posición 7, columna 8 en 0-index)
+        let r = s.procesar(&json!({
+            "id": 2,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" },
+                "position": { "line": 0, "character": 8 }
+            }
+        }));
+        let hover = &r.mensajes[0].get("result").unwrap();
+        let value = hover
+            .get("contents")
+            .unwrap()
+            .get("value")
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert!(value.contains("sumar"));
+        assert!(value.contains("tarea"));
+    }
+
+    #[test]
+    fn hover_tipos_no_es_definicion_explorada() {
+        let mut s = Servidor::default();
+        let src = "(task f (params) (returns i64) (body))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        // Hover sobre un espacio - no debería haber hover
+        let r = s.procesar(&json!({
+            "id": 3,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" },
+                "position": { "line": 0, "character": 5 }
+            }
+        }));
+        let hover = &r.mensajes[0].get("result").unwrap();
+        assert!(hover.is_null() || hover.get("contents").is_none());
+    }
+
+    #[test]
+    fn hover_posicion_en_paren_no_es_identificador() {
+        let mut s = Servidor::default();
+        let src = "(task f (params) (body))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        // Hover sobre posición (0, 0) - el '(' no es un identificador
+        let r = s.procesar(&json!({
+            "id": 4,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" },
+                "position": { "line": 0, "character": 0 }
+            }
+        }));
+        let result = &r.mensajes[0].get("result").unwrap();
+        // No debería haber contenido porque no es un identificador válido
+        assert!(result.is_null() || result.get("contents").is_none());
+    }
+
+    #[test]
+    fn definicion_devuelve_rango_de_la_definicion() {
+        let mut s = Servidor::default();
+        let src = "(task sumar (params (a i64) (b i64)) (returns i64) (body (return 0)))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        // Ir a la definición de "sumar"
+        let r = s.procesar(&json!({
+            "id": 5,
+            "method": "textDocument/definition",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" },
+                "position": { "line": 0, "character": 8 }
+            }
+        }));
+        let def = &r.mensajes[0].get("result").unwrap();
+        let uri = def.get("uri").unwrap().as_str().unwrap();
+        assert_eq!(uri, "file:///test.sil");
+    }
+
+    #[test]
+    fn definicion_simbolo_inexistente_devuelve_null() {
+        let mut s = Servidor::default();
+        let src = "(task f (params) (body))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        let r = s.procesar(&json!({
+            "id": 6,
+            "method": "textDocument/definition",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" },
+                "position": { "line": 0, "character": 8 }
+            }
+        }));
+        let result = &r.mensajes[0].get("result").unwrap();
+        assert!(result.is_null());
+    }
+
+    #[test]
+    fn formatear_documento_devuelve_edicion() {
+        let mut s = Servidor::default();
+        let src = "(task f(params)(returns i64)(body (return 42)))";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        let r = s.procesar(&json!({
+            "id": 7,
+            "method": "textDocument/formatting",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" }
+            }
+        }));
+        let ediciones = r.mensajes[0]
+            .get("result")
+            .unwrap()
+            .as_array()
+            .expect("expected array of edits");
+        assert!(!ediciones.is_empty());
+    }
+
+    #[test]
+    fn formatear_documento_sin_s_exp_devuelve_lista_vacia() {
+        let mut s = Servidor::default();
+        // Texto sin ninguna S-exp válida - parentesis desbalanceados
+        let src = "(task sin paréntesis cerrado";
+        s.procesar(&json!({
+            "method": "textDocument/didOpen",
+            "params": { "textDocument": { "uri": "file:///test.sil", "text": src } }
+        }));
+        let r = s.procesar(&json!({
+            "id": 8,
+            "method": "textDocument/formatting",
+            "params": {
+                "textDocument": { "uri": "file:///test.sil" }
+            }
+        }));
+        let ediciones = r.mensajes[0].get("result").unwrap();
+        let arr = ediciones.as_array().expect("expected array");
+        assert!(arr.is_empty());
     }
 }
