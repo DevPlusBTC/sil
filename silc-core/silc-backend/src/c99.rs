@@ -1993,4 +1993,94 @@ mod tests {
             "fini sin definición:\n{c}"
         );
     }
+
+    #[test]
+    fn programa_con_tipo_adt_emite_definicion_y_compila() {
+        use silc_causal_ir::lower::bajar_tipo_definido;
+        use silc_frontend::ast::Decl;
+
+        // Variante Resultado { Ok(valor: i64), Err(mensaje: texto) }
+        let src = "(variant Resultado
+  (case Ok  (fields (valor i64)))
+  (case Err (fields (mensaje texto))))";
+        let prog = parsear(src).expect("parse OK");
+        let Decl::Variante(v) = &prog.defs[0] else {
+            panic!("se esperaba variante")
+        };
+        let td = bajar_tipo_definido(&Decl::Variante(v.clone()))
+            .expect("lowering")
+            .expect("es una variante");
+
+        let programa = ProgramaIR {
+            servicio_nombre: None,
+            red: None,
+            manejadores: Vec::new(),
+            tareas: vec![ir_de(
+                "(task principal (params) (returns i64) (body (return 0)))",
+            )],
+            restricciones: Vec::new(),
+            tipos_definidos: vec![td],
+        };
+        let c = emitir_programa(&programa).expect("emitir_programa OK");
+
+        // Estructura emitida: tag enum + struct con union por constructor.
+        assert!(c.contains("typedef enum Resultado_tag {"), "sin tag:\n{c}");
+        assert!(c.contains("Resultado__Ok = 0"), "sin Ok:\n{c}");
+        assert!(c.contains("Resultado__Err = 1"), "sin Err:\n{c}");
+        assert!(
+            c.contains("typedef struct Resultado_ {"),
+            "sin struct:\n{c}"
+        );
+        assert!(c.contains("Resultado_tag tag;"), "sin campo tag:\n{c}");
+        assert!(c.contains("union {"), "sin union:\n{c}");
+        assert!(c.contains("} ok;"), "sin constructor Ok:\n{c}");
+        assert!(c.contains("} err;"), "sin constructor Err:\n{c}");
+
+        // Disciplina elite: el C generado debe compilar con gcc -Werror.
+        match compila_gcc(&c) {
+            Ok(()) => {}
+            Err(e) if e.contains("SKIP") => eprintln!("skip: {e}"),
+            Err(e) => panic!("gcc rechazó ADT: {e}\n---\n{c}"),
+        }
+    }
+
+    #[test]
+    fn programa_con_estructura_adt_emite_definicion_y_compila() {
+        use silc_causal_ir::lower::bajar_tipo_definido;
+        use silc_frontend::ast::Decl;
+
+        // Estructura Punto { x: i64, y: i64 }
+        let src = "(struct Punto
+  (fields (x i64) (y i64)))";
+        let prog = parsear(src).expect("parse OK");
+        let Decl::Estructura(e) = &prog.defs[0] else {
+            panic!("se esperaba estructura")
+        };
+        let td = bajar_tipo_definido(&Decl::Estructura(e.clone()))
+            .expect("lowering")
+            .expect("es una estructura");
+
+        let programa = ProgramaIR {
+            servicio_nombre: None,
+            red: None,
+            manejadores: Vec::new(),
+            tareas: vec![ir_de(
+                "(task principal (params) (returns i64) (body (return 0)))",
+            )],
+            restricciones: Vec::new(),
+            tipos_definidos: vec![td],
+        };
+        let c = emitir_programa(&programa).expect("emitir_programa OK");
+
+        // Estructura emitida como typedef struct simple.
+        assert!(c.contains("typedef struct Punto_ {"), "sin struct:\n{c}");
+        assert!(c.contains("long long x;"), "sin campo x:\n{c}");
+        assert!(c.contains("long long y;"), "sin campo y:\n{c}");
+
+        match compila_gcc(&c) {
+            Ok(()) => {}
+            Err(e) if e.contains("SKIP") => eprintln!("skip: {e}"),
+            Err(e) => panic!("gcc rechazó struct: {e}\n---\n{c}"),
+        }
+    }
 }

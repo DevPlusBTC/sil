@@ -5,7 +5,7 @@
 
 use clap::{Parser, Subcommand};
 use miette::{IntoDiagnostic, Result, WrapErr};
-use silc_causal_ir::nodes::{ConfiguracionRedIR, ManejadorEventoIR, ProgramaIR};
+use silc_causal_ir::nodes::ProgramaIR;
 use std::path::{Path, PathBuf};
 use tracing::{debug, info};
 
@@ -87,90 +87,6 @@ fn leer_fuente(path: &Path) -> Result<String> {
         .wrap_err_with(|| format!("No se pudo leer {}", path.display()))
 }
 
-/// Baja una tarea declarada (de nivel superior o dentro de un servicio) a IR.
-fn bajar_tarea_declarada(
-    t: &silc_frontend::ast::TareaDecl,
-    path: &Path,
-) -> Result<silc_causal_ir::nodes::TareaIR> {
-    silc_causal_ir::lower::bajar_tarea(t).map_err(|e| {
-        miette::miette!(
-            "{}: error de lowering en tarea '{}': {e}",
-            path.display(),
-            t.nombre.nombre
-        )
-    })
-}
-
-/// Baja un servicio a ProgramaIR: extrae metadata de red/manejadores y baja sus tareas.
-fn bajar_servicio(s: &silc_frontend::ast::ServicioDecl, path: &Path) -> Result<ProgramaIR> {
-    let mut tareas_ir = Vec::new();
-    let mut _tipos_definidos: Vec<silc_causal_ir::nodes::TipoDefinido> = Vec::new();
-    for t in &s.tareas {
-        tareas_ir.push(bajar_tarea_declarada(t, path)?);
-    }
-    // Tipos definidos en el servicio (estructura, variante, modelo)
-    for _decl in &s.tareas {
-        // The tasks themselves don't contain type declarations; they're at the top level of the service.
-        // For now, we don't have type declarations inside tasks, but if they're added to the AST,
-        // they would be processed here.
-    }
-    // Also check for type declarations at the service level (if the AST supports it)
-    // For now, the service AST doesn't include type declarations directly.
-
-    // Manejadores: evento -> tarea handler
-    let mut manejadores = Vec::new();
-    for m in &s.manejadores {
-        // Buscar si hay una tarea en el servicio que coincida con el evento
-        let handler_name = format!("__handler_{}", m.evento.nombre);
-        let tarea_handler = s
-            .tareas
-            .iter()
-            .find(|t| t.nombre.nombre == handler_name || t.nombre.nombre == m.evento.nombre)
-            .map(|t| t.nombre.nombre.clone())
-            .unwrap_or_else(|| handler_name);
-
-        let params = m
-            .params
-            .iter()
-            .map(|p| {
-                let t = silc_causal_ir::lower::bajar_tipo(&p.tipo)
-                    .unwrap_or(silc_causal_ir::nodes::SilType::Entero64);
-                (p.nombre.nombre.clone(), t)
-            })
-            .collect();
-
-        manejadores.push(ManejadorEventoIR {
-            evento: m.evento.nombre.clone(),
-            params,
-            tarea_handler,
-        });
-    }
-
-    let red = s.red.as_ref().map(|r| ConfiguracionRedIR {
-        puerto: r.puerto,
-        protocolo: r.protocolo.as_ref().map(|p| p.nombre.clone()),
-    });
-
-    // Convertir restricciones frontend -> IR (dropping span)
-    let restricciones: Vec<silc_causal_ir::nodes::Restriccion> = s
-        .restricciones
-        .iter()
-        .map(|r| silc_causal_ir::nodes::Restriccion {
-            clave: r.clave.clone(),
-            valor: r.valor.clone(),
-        })
-        .collect();
-
-    Ok(ProgramaIR {
-        servicio_nombre: Some(s.nombre.nombre.clone()),
-        red,
-        manejadores,
-        tareas: tareas_ir,
-        restricciones,
-        tipos_definidos: Vec::new(),
-    })
-}
-
 /// Fase 1-4: S-exp reader + AST builder → lower → SMT verify. Retorna IR verificado.
 fn compilar_archivo(path: &Path, smt_timeout: u64) -> Result<Compilado> {
     let fuente = leer_fuente(path)?;
@@ -181,45 +97,9 @@ fn compilar_archivo(path: &Path, smt_timeout: u64) -> Result<Compilado> {
         .map_err(|e| miette::miette!("{}: {e:?}", path.display()))?;
     debug!(archivo = %nombre, defs = prog.defs.len(), "parse OK");
 
-    // Fase 3: Lower - detectar si hay servicio y procesar apropiadamente
-    let programa_ir = if let Some(servicio) = prog.defs.iter().find_map(|d| {
-        if let silc_frontend::ast::Decl::Servicio(s) = d {
-            Some(s)
-        } else {
-            None
-        }
-    }) {
-        // Hay un servicio: bajar sus tareas y extraer metadata
-        bajar_servicio(servicio, path)?
-    } else {
-        // Sin servicio: bajar tareas sueltas y tipos definidos
-        let mut tareas_ir = Vec::new();
-        let mut tipos_definidos: Vec<silc_causal_ir::nodes::TipoDefinido> = Vec::new();
-        for decl in &prog.defs {
-            if let silc_frontend::ast::Decl::Tarea(t) = decl {
-                tareas_ir.push(bajar_tarea_declarada(t, path)?);
-            } else if let Some(tipo_def) = silc_causal_ir::lower::bajar_tipo_definido(decl)
-                .map_err(|e| miette::miette!("error de lowering: {}", e))?
-            {
-                tipos_definidos.push(tipo_def);
-            }
-            // Otras declaraciones se validan en parser pero no generan código en Fase 0.
-        }
-        if tareas_ir.is_empty() && tipos_definidos.is_empty() {
-            return Err(miette::miette!(
-                "{}: sin tareas ni tipos para compilar",
-                path.display()
-            ));
-        }
-        ProgramaIR {
-            servicio_nombre: None,
-            red: None,
-            manejadores: Vec::new(),
-            tareas: tareas_ir,
-            restricciones: Vec::new(),
-            tipos_definidos,
-        }
-    };
+    // Fase 3: Lower usando bajar_programa (API unificada)
+    let programa_ir = silc_causal_ir::lower::bajar_programa(&prog)
+        .map_err(|e| miette::miette!("{}: error de lowering: {e}", path.display()))?;
 
     // Fase 4: SMT verify cada tarea
     // Estrategia: usar verificador de intervalos por defecto (rápido, siempre disponible).

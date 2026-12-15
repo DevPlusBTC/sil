@@ -998,6 +998,178 @@ pub fn bajar_tipo_definido(decl: &A::Decl) -> Result<Option<TipoDefinido>, Error
 }
 
 // =============================================================================
+// Lowering de programa completo: AST → IR Causal (SSA)
+// =============================================================================
+
+/// Lowering de programa completo: AST → IR Causal (SSA).
+///
+/// Procesa todas las declaraciones y construye un `ProgramaIR` válido que puede
+/// ser pasado a `emitir_programa` para codegen C99.
+pub fn bajar_programa(prog: &A::Program) -> Result<ProgramaIR, ErrorBajada> {
+    let mut tareas = Vec::new();
+    let mut manejadores = Vec::new();
+    let mut tipos_definidos = Vec::new();
+    let mut servicio_nombre: Option<String> = None;
+    let mut red: Option<ConfiguracionRedIR> = None;
+    let mut restricciones_globales: Vec<Restriccion> = Vec::new();
+
+    for decl in &prog.defs {
+        match decl {
+            A::Decl::Tarea(t) => {
+                let ir = bajar_tarea(t)?;
+                tareas.push(ir);
+            }
+            A::Decl::Servicio(s) => {
+                if servicio_nombre.is_none() {
+                    servicio_nombre = Some(s.nombre.nombre.clone());
+                }
+
+                if let Some(cfg) = &s.red {
+                    red = Some(ConfiguracionRedIR {
+                        puerto: cfg.puerto,
+                        protocolo: cfg.protocolo.as_ref().map(|p| p.nombre.clone()),
+                    });
+                }
+
+                // Handlers: bajar cuerpo como tarea anónima
+                for handler in &s.manejadores {
+                    let handler_name = format!("__handler_{}", handler.evento.nombre);
+                    let handler_tarea = bajar_handler(handler, &handler_name)?;
+                    manejadores.push(ManejadorEventoIR {
+                        evento: handler.evento.nombre.clone(),
+                        params: handler
+                            .params
+                            .iter()
+                            .map(|p| {
+                                let t = bajar_tipo(&p.tipo)?;
+                                Ok((p.nombre.nombre.clone(), t))
+                            })
+                            .collect::<Result<Vec<_>, _>>()?,
+                        tarea_handler: handler_name,
+                    });
+                    tareas.push(handler_tarea);
+                }
+
+                for t in &s.tareas {
+                    let ir = bajar_tarea(t)?;
+                    tareas.push(ir);
+                }
+
+                for r in &s.restricciones {
+                    restricciones_globales.push(Restriccion {
+                        clave: r.clave.clone(),
+                        valor: r.valor.clone(),
+                    });
+                }
+            }
+            A::Decl::Estructura(e) => {
+                if let Some(tipo) = bajar_tipo_definido(&A::Decl::Estructura(e.clone()))? {
+                    tipos_definidos.push(tipo);
+                }
+            }
+            A::Decl::Variante(v) => {
+                if let Some(tipo) = bajar_tipo_definido(&A::Decl::Variante(v.clone()))? {
+                    tipos_definidos.push(tipo);
+                }
+            }
+            A::Decl::Modelo(m) => {
+                if let Some(tipo) = bajar_tipo_definido(&A::Decl::Modelo(m.clone()))? {
+                    tipos_definidos.push(tipo);
+                }
+            }
+            A::Decl::MemoriaPersistente(_)
+            | A::Decl::Capacidad(_)
+            | A::Decl::Modulo(_)
+            | A::Decl::Migracion(_) => {}
+        }
+    }
+
+    Ok(ProgramaIR {
+        servicio_nombre,
+        red,
+        manejadores,
+        tareas,
+        restricciones: restricciones_globales,
+        tipos_definidos,
+    })
+}
+
+/// Baja un manejador de evento a TareaIR.
+fn bajar_handler(
+    handler: &A::ManejadorEvento,
+    nombre_handler: &str,
+) -> Result<TareaIR, ErrorBajada> {
+    let mut ctx = Ctx::new();
+    ctx.retorno = SilType::Entero64; // handlers retornan i64 (código de estado)
+
+    // Parámetros del handler
+    let mut params = Vec::new();
+    for p in &handler.params {
+        try_require_valid_ident(&p.nombre.nombre, 64, "parámetro inválido")
+            .map_err(ErrorBajada::IdentificadorInvalido)?;
+        let t = bajar_tipo(&p.tipo)?;
+        let id = ctx.nuevo_valor(t.clone());
+        ctx.emitir(InstrCausal {
+            resultado: Some(id),
+            op: Operacion::Param {
+                nombre: p.nombre.nombre.clone(),
+                tipo: t.clone(),
+            },
+            capacidad: None,
+            invariante: None,
+        });
+        ctx.nombres.insert(id, p.nombre.nombre.clone());
+        ctx.vars.insert(p.nombre.nombre.clone(), id);
+        params.push((p.nombre.nombre.clone(), t));
+    }
+
+    // Sentencias del cuerpo
+    for s in &handler.cuerpo.stmts {
+        bajar_sentencia(&mut ctx, s)?;
+        if matches!(ctx.bloques[ctx.actual].terminador, Terminador::Retorno(_)) {
+            break;
+        }
+    }
+
+    if matches!(ctx.bloques[ctx.actual].terminador, Terminador::Inalcanzable) {
+        ctx.bloques[ctx.actual].terminador = Terminador::Retorno(None);
+    }
+
+    let restricciones = handler
+        .cuerpo
+        .restricciones
+        .iter()
+        .map(|r| Restriccion {
+            clave: r.clave.clone(),
+            valor: r.valor.clone(),
+        })
+        .collect();
+
+    // Recolectar tipos y nombres
+    let mut tipos = HashMap::new();
+    for (id, t) in ctx.tipos.iter() {
+        tipos.insert(id, t.clone());
+    }
+
+    let ir = TareaIR {
+        nombre: nombre_handler.to_string(),
+        params,
+        retorno: ctx.retorno,
+        bloques: ctx.bloques,
+        entrada: ctx.entrada,
+        tipos,
+        nombres: ctx.nombres,
+        arenas: ctx.arenas,
+        arena_local: ctx.arena_local,
+        restricciones,
+        precondiciones: Vec::new(),
+        postcondiciones: Vec::new(),
+    };
+
+    Ok(ir)
+}
+
+// =============================================================================
 // Tests M3 (disciplina elite: invariantes verificadas, no solo "no-panic")
 // =============================================================================
 
@@ -1200,5 +1372,37 @@ mod tests {
   (body (return (+ 1 (* 2 3)))))",
         );
         assert!(ir.num_instrs() >= 5, "got {}", ir.num_instrs());
+    }
+
+    #[test]
+    fn bajar_programa_tarea_simple() {
+        let src = "(task f (params) (returns i64) (body (return 1)))";
+        let prog = parsear(src).expect("parse OK");
+        let ir = bajar_programa(&prog).expect("lower OK");
+        assert!(ir.tareas.len() == 1);
+        assert!(ir.servicio_nombre.is_none());
+    }
+
+    #[test]
+    fn bajar_programa_con_servicio() {
+        // Sintaxis service sigue el parser: (service name (net port) (task ...) (handler ...))
+        let src = "(service mi_servicio (net 8080) (task inicializar (params) (returns i64) (body (return 0))) (handler conectar (params) (body (return 1))))";
+        let prog = parsear(src).expect("parse OK");
+        let ir = bajar_programa(&prog).expect("lower OK");
+        assert_eq!(ir.servicio_nombre, Some("mi_servicio".to_string()));
+        assert!(ir.red.is_some());
+        assert_eq!(ir.red.unwrap().puerto, 8080);
+        assert_eq!(ir.manejadores.len(), 1);
+        assert_eq!(ir.manejadores[0].evento, "conectar");
+    }
+
+    #[test]
+    fn bajar_programa_varios_handlers() {
+        let src = "(service api (task procesar (params) (returns i64) (body (return 0))) (handler get (params) (body (return 1))) (handler post (params (data i64)) (body (return data))))";
+        let prog = parsear(src).expect("parse OK");
+        let ir = bajar_programa(&prog).expect("lower OK");
+        assert_eq!(ir.manejadores.len(), 2);
+        assert_eq!(ir.manejadores[0].evento, "get");
+        assert_eq!(ir.manejadores[1].evento, "post");
     }
 }
