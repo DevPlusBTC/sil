@@ -274,7 +274,7 @@ Emite SMT-LIB2 (QF_LIA):
 
 **Grammar:** `syntaxes/sil.tmLanguage.json` (S-exp), `syntaxes/language-configuration.json` (comentarios `;`, brackets `()[]{}`).
 
-**Pendiente:** hover, formateador, empaquetado `.vsix`.
+**Pendiente:** empaquetado `.vsix`.
 
 ---
 

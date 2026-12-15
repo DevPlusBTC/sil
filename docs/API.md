@@ -175,4 +175,4 @@ carpeta en VS Code y pulsar F5. Requiere `silc` en el `PATH`.
   `SIL: Verificar invariantes SMT del archivo actual` (`sil.verify`).
 - Gramática S-exp en `syntaxes/` (comentarios `;`, paréntesis).
 
-Pendiente: hover, formateador y empaquetado `.vsix`.
+Pendiente: empaquetado `.vsix`.
