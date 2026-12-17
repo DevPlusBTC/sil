@@ -53,6 +53,13 @@ def find_compiler() -> str:
     raise RuntimeError("no se encontró compilador C (define CC)")
 
 
+def cflags_for_platform() -> list[str]:
+    base = ["-std=c99", "-Wall", "-Wextra", "-Werror"]
+    if os.name == "nt":
+        base.append("-D_CRT_SECURE_NO_WARNINGS")
+    return base
+
+
 def normalize(text: str) -> str:
     return text.replace("\r\n", "\n")
 
@@ -63,7 +70,11 @@ def main() -> int:
         print(f"ERROR: no existe el binario {binary}")
         return 2
     compiler = find_compiler()
-    flags = os.environ.get("SIL_CFLAGS", "-std=c99 -Wall -Wextra -Werror").split()
+    flags = os.environ.get("SIL_CFLAGS")
+    if flags:
+        flags = flags.split()
+    else:
+        flags = cflags_for_platform()
 
     goldens = sorted(EXPECTED.glob("*.stdout"))
     if not goldens:

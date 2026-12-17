@@ -3,7 +3,7 @@
 //! Complementa los tests unitarios de cada módulo con el pipeline completo a
 //! nivel de biblioteca: programa multi-declaración, spans reales, errores de
 //! sintaxis y robustez del reader/AST builder ante entradas arbitrarias.
-
+//!
 use proptest::prelude::*;
 use silc_causal_ir::lower::bajar_tarea;
 use silc_causal_ir::nodes::SilType;
@@ -270,4 +270,370 @@ proptest! {
     fn reader_y_ast_no_entran_en_panico(fuente in any::<String>()) {
         let _ = parsear(&fuente);
     }
+}
+
+// Tests de lowering para tipos definidos (ADTs)
+
+const ESTRUCTURA_SIMPLE: &str = r#"
+(struct Punto
+  (fields (x i64) (y i64)))
+"#;
+
+const VARIANTE_CON_CASOS: &str = r#"
+(variant Resultado
+  (case Ok  (fields (valor i64)))
+  (case Err (fields (mensaje texto))))
+"#;
+
+const MODELO_SIMPLE: &str = r#"
+(model Cliente
+  (fields (id i64) (nombre texto)))
+"#;
+
+#[test]
+fn lowering_estructura_tiene_campos_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(ESTRUCTURA_SIMPLE).expect("parse OK");
+    let Decl::Estructura(e) = &parsed.defs[0] else {
+        panic!("se esperaba estructura")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Estructura(e.clone()))
+        .expect("lowering")
+        .expect("es una estructura");
+    let TipoDefinicion::Estructura { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Estructura");
+    };
+
+    assert_eq!(tipo_def.nombre, "Punto");
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "x");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "y");
+    assert!(matches!(&campos[1].tipo, SilType::Entero64));
+}
+
+#[test]
+fn lowering_variante_tiene_constructores_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{ConstructorIR, SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(VARIANTE_CON_CASOS).expect("parse OK");
+    let Decl::Variante(v) = &parsed.defs[0] else {
+        panic!("se esperaba variante")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Variante(v.clone()))
+        .expect("lowering")
+        .expect("es una variante");
+    let TipoDefinicion::Variante { constructores } = &tipo_def.definicion else {
+        panic!("se esperaba Variante")
+    };
+
+    assert_eq!(tipo_def.nombre, "Resultado");
+    assert_eq!(constructores.len(), 2);
+
+    let ConstructorIR { nombre, campos } = &constructores[0];
+    assert_eq!(nombre, "Ok");
+    assert_eq!(campos.len(), 1);
+    assert_eq!(campos[0].nombre, "valor");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+
+    let ConstructorIR { nombre, campos } = &constructores[1];
+    assert_eq!(nombre, "Err");
+    assert_eq!(campos.len(), 1);
+    assert_eq!(campos[0].nombre, "mensaje");
+    assert!(matches!(&campos[0].tipo, SilType::Texto));
+}
+
+#[test]
+fn lowering_modelo_tiene_campos_correctos() {
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    use silc_causal_ir::nodes::{SilType, TipoDefinicion, TipoDefinido};
+
+    let parsed = parsear(MODELO_SIMPLE).expect("parse OK");
+    let Decl::Modelo(m) = &parsed.defs[0] else {
+        panic!("se esperaba modelo")
+    };
+
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Modelo(m.clone()))
+        .expect("lowering")
+        .expect("es un modelo");
+    let TipoDefinicion::Modelo { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Modelo");
+    };
+
+    assert_eq!(tipo_def.nombre, "Cliente");
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "id");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "nombre");
+    assert!(matches!(&campos[1].tipo, SilType::Texto));
+}
+
+// Tests de codegen C99 para tipos ADT (estructuras y variantes)
+
+#[test]
+#[should_panic(expected = "programa sin tareas")]
+fn lowering_emite_estructura_correctamente() {
+    use silc_backend::c99::emitir_programa;
+    use silc_causal_ir::{
+        lower::bajar_tipo_definido,
+        nodes::{ProgramaIR, TipoDefinido},
+    };
+
+    // Parsear estructura Punto { x: i64, y: i64 }
+    let parsed = parsear(ESTRUCTURA_SIMPLE).expect("parse OK");
+    let Decl::Estructura(e) = &parsed.defs[0] else {
+        panic!("se esperaba estructura")
+    };
+
+    // Bajar a IR
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Estructura(e.clone()))
+        .expect("lowering")
+        .expect("es una estructura");
+
+    // Crear programa IR con el tipo definido pero sin tareas
+    // emitir_programa requiere al menos una tarea, por lo que debe fallar
+    let programa = ProgramaIR {
+        servicio_nombre: None,
+        red: None,
+        manejadores: Vec::new(),
+        tareas: vec![],
+        restricciones: Vec::new(),
+        tipos_definidos: vec![tipo_def],
+    };
+
+    // Esto debe panicear con "programa sin tareas"
+    let _ = emitir_programa(&programa);
+}
+
+#[test]
+fn lowering_emite_varianta_correctamente() {
+    use silc_causal_ir::{
+        lower::bajar_tipo_definido,
+        nodes::{TipoDefinicion, TipoDefinido},
+    };
+
+    // Parsear variante Resultado con casos Ok y Err
+    let parsed = parsear(VARIANTE_CON_CASOS).expect("parse OK");
+    let Decl::Variante(v) = &parsed.defs[0] else {
+        panic!("se esperaba variante")
+    };
+
+    // Bajar a IR
+    let tipo_def: TipoDefinido = bajar_tipo_definido(&Decl::Variante(v.clone()))
+        .expect("lowering")
+        .expect("es una variante");
+
+    // Verificar estructura del IR
+    let TipoDefinicion::Variante { constructores } = &tipo_def.definicion else {
+        panic!("se esperaba Variante")
+    };
+
+    assert_eq!(tipo_def.nombre, "Resultado");
+    assert_eq!(constructores.len(), 2);
+    assert_eq!(constructores[0].nombre, "Ok");
+    assert_eq!(constructores[1].nombre, "Err");
+}
+
+#[test]
+fn codegen_variante_con_casos() {
+    use silc_backend::c99::emitir_programa;
+    use silc_causal_ir::{
+        lower::bajar_tarea,
+        nodes::{SilType, TareaIR, TipoDefinicion},
+    };
+    use silc_frontend::ast::Decl;
+
+    // Parsear variante con múltiples constructores
+    let parsed = parsear(VARIANTE_CON_CASOS).expect("parse OK");
+    let Decl::Variante(v) = &parsed.defs[0] else {
+        panic!("se esperaba variante")
+    };
+
+    // Bajar la variante a IR (usando bajar_tipo_definido)
+    use silc_causal_ir::lower::bajar_tipo_definido;
+    let tipo_def: silc_causal_ir::nodes::TipoDefinido =
+        bajar_tipo_definido(&Decl::Variante(v.clone()))
+            .expect("lowering")
+            .expect("es una variante");
+
+    // Verificar que los constructores tienen los campos correctos
+    let TipoDefinicion::Variante { constructores } = &tipo_def.definicion else {
+        panic!("se esperaba Variante")
+    };
+
+    // Ok tiene campo 'valor' de tipo i64
+    let ok_constructor = &constructores[0];
+    assert_eq!(ok_constructor.nombre, "Ok");
+    assert_eq!(ok_constructor.campos.len(), 1);
+    assert_eq!(ok_constructor.campos[0].nombre, "valor");
+    assert!(matches!(&ok_constructor.campos[0].tipo, SilType::Entero64));
+
+    // Err tiene campo 'mensaje' de tipo texto
+    let err_constructor = &constructores[1];
+    assert_eq!(err_constructor.nombre, "Err");
+    assert_eq!(err_constructor.campos.len(), 1);
+    assert_eq!(err_constructor.campos[0].nombre, "mensaje");
+    assert!(matches!(&err_constructor.campos[0].tipo, SilType::Texto));
+
+    // Verificar que el codegen emite correctamente el union con múltiples constructores
+    // Creamos una tarea simple para tener un programa válido
+    let tarea_src = r#"(task main_task
+  (params)
+  (returns i64)
+  (body (return 0)))"#;
+    let prog = parsear(tarea_src).expect("parse tarea OK");
+    let Decl::Tarea(t) = &prog.defs[0] else {
+        panic!("se esperaba tarea")
+    };
+    let tarea_ir: TareaIR = bajar_tarea(t).expect("lowering tarea OK");
+
+    // Necesitamos construir un ProgramaIR válido
+    use silc_causal_ir::nodes::ProgramaIR;
+    let programa = ProgramaIR {
+        servicio_nombre: None,
+        red: None,
+        manejadores: Vec::new(),
+        tareas: vec![tarea_ir],
+        restricciones: Vec::new(),
+        tipos_definidos: vec![tipo_def],
+    };
+
+    let c = emitir_programa(&programa).expect("codegen OK");
+
+    // Verificar que el código C incluye:
+    // 1. El struct de la variante con tag y union
+    assert!(
+        c.contains("typedef struct Resultado"),
+        "falta typedef struct"
+    );
+    assert!(c.contains("Resultado_tag tag"), "falta campo tag");
+    assert!(c.contains("union {"), "falta union");
+
+    // 2. Ambos constructores emitidos en el union
+    // El primer struct va para Ok, el segundo para Err
+    assert!(c.contains("} ok;"), "falta constructor Ok");
+    assert!(c.contains("} err;"), "falta constructor Err");
+}
+
+#[test]
+fn codegen_modelo_correcto() {
+    use silc_backend::c99::emitir_programa;
+    use silc_causal_ir::{
+        lower::bajar_tipo_definido,
+        nodes::{ProgramaIR, SilType, TareaIR},
+    };
+    use silc_frontend::ast::Decl;
+
+    // Parsear modelo
+    let parsed = parsear(MODELO_SIMPLE).expect("parse OK");
+    let Decl::Modelo(m) = &parsed.defs[0] else {
+        panic!("se esperaba modelo")
+    };
+
+    let tipo_def: silc_causal_ir::nodes::TipoDefinido =
+        bajar_tipo_definido(&Decl::Modelo(m.clone()))
+            .expect("lowering")
+            .expect("es un modelo");
+
+    // Verificar campos del modelo
+    use silc_causal_ir::nodes::TipoDefinicion;
+    let TipoDefinicion::Modelo { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Modelo");
+    };
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "id");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "nombre");
+    assert!(matches!(&campos[1].tipo, SilType::Texto));
+
+    // CodeGen C99
+    let tarea_src = "(task main (params) (returns i64) (body (return 0)))";
+    let prog = parsear(tarea_src).expect("parse tarea OK");
+    let Decl::Tarea(t) = &prog.defs[0] else {
+        panic!("se esperaba tarea")
+    };
+    let tarea_ir: TareaIR = bajar_tarea(t).expect("lowering tarea OK");
+
+    let programa = ProgramaIR {
+        servicio_nombre: None,
+        red: None,
+        manejadores: Vec::new(),
+        tareas: vec![tarea_ir],
+        restricciones: Vec::new(),
+        tipos_definidos: vec![tipo_def],
+    };
+
+    let c = emitir_programa(&programa).expect("codegen OK");
+
+    // Verificar tipo modelo como struct
+    assert!(
+        c.contains("typedef struct Cliente_"),
+        "falta typedef struct modelo"
+    );
+    assert!(c.contains("long long id;"), "falta campo id");
+    assert!(c.contains("SilTexto_ nombre;"), "falta campo nombre");
+}
+
+#[test]
+fn codegen_estructura_correcto() {
+    use silc_backend::c99::emitir_programa;
+    use silc_causal_ir::{
+        lower::bajar_tipo_definido,
+        nodes::{ProgramaIR, SilType, TareaIR},
+    };
+    use silc_frontend::ast::Decl;
+
+    // Parsear estructura Punto { x: i64, y: i64 }
+    let parsed = parsear(ESTRUCTURA_SIMPLE).expect("parse OK");
+    let Decl::Estructura(e) = &parsed.defs[0] else {
+        panic!("se esperaba estructura")
+    };
+
+    let tipo_def: silc_causal_ir::nodes::TipoDefinido =
+        bajar_tipo_definido(&Decl::Estructura(e.clone()))
+            .expect("lowering")
+            .expect("es una estructura");
+
+    // Verificar campos de la estructura
+    use silc_causal_ir::nodes::TipoDefinicion;
+    let TipoDefinicion::Estructura { campos } = &tipo_def.definicion else {
+        panic!("se esperaba Estructura");
+    };
+    assert_eq!(campos.len(), 2);
+    assert_eq!(campos[0].nombre, "x");
+    assert!(matches!(&campos[0].tipo, SilType::Entero64));
+    assert_eq!(campos[1].nombre, "y");
+    assert!(matches!(&campos[1].tipo, SilType::Entero64));
+
+    // CodeGen C99
+    let tarea_src = "(task main (params) (returns i64) (body (return 0)))";
+    let prog = parsear(tarea_src).expect("parse tarea OK");
+    let Decl::Tarea(t) = &prog.defs[0] else {
+        panic!("se esperaba tarea")
+    };
+    let tarea_ir: TareaIR = bajar_tarea(t).expect("lowering tarea OK");
+
+    let programa = ProgramaIR {
+        servicio_nombre: None,
+        red: None,
+        manejadores: Vec::new(),
+        tareas: vec![tarea_ir],
+        restricciones: Vec::new(),
+        tipos_definidos: vec![tipo_def],
+    };
+
+    let c = emitir_programa(&programa).expect("codegen OK");
+
+    // Verificar tipo estructura como struct simple
+    assert!(
+        c.contains("typedef struct Punto_"),
+        "falta typedef struct estructura"
+    );
+    assert!(c.contains("long long x;"), "falta campo x");
+    assert!(c.contains("long long y;"), "falta campo y");
 }

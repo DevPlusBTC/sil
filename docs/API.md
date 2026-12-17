@@ -161,8 +161,7 @@ Métodos implementados:
 - `textDocument/didOpen`, `didChange`, `didClose`
 - `textDocument/publishDiagnostics` (errores léxicos y sintácticos)
 - `textDocument/completion` (formas S-exp, tipos, permisos, operadores y literales)
-
-Pendiente: hover, definición, formateador, debugger.
+- `textDocument/hover`, `textDocument/definition`, `textDocument/formatting`
 
 ---
 
@@ -176,4 +175,4 @@ carpeta en VS Code y pulsar F5. Requiere `silc` en el `PATH`.
   `SIL: Verificar invariantes SMT del archivo actual` (`sil.verify`).
 - Gramática S-exp en `syntaxes/` (comentarios `;`, paréntesis).
 
-Pendiente: hover, formateador y empaquetado `.vsix`.
+Pendiente: empaquetado `.vsix`.
